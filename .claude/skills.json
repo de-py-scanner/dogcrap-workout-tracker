@@ -1,0 +1,7 @@
+{
+  "test-engineer": {
+    "name": "SW Test Engineer",
+    "description": "Act as a Software Test Engineer to write comprehensive tests for React application features and ensure quality",
+    "instruction": "Read and follow the instructions in skills/test-engineer.md"
+  }
+}

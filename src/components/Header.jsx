@@ -1,7 +1,16 @@
 import { useApp } from '../context/AppContext';
 
+const SYNC_BADGE = {
+  local: { dot: 'bg-gray-400', label: 'Lokal' },
+  syncing: { dot: 'bg-yellow-300 animate-pulse', label: 'Sync…' },
+  synced: { dot: 'bg-green-400', label: 'Cloud' },
+  offline: { dot: 'bg-orange-400', label: 'Offline' },
+  error: { dot: 'bg-red-500', label: 'Sync-Fehler' }
+};
+
 const Header = () => {
-  const { currentUser, switchUser, setView, view } = useApp();
+  const { currentUser, switchUser, setView, view, syncStatus, runSync } = useApp();
+  const badge = SYNC_BADGE[syncStatus] || SYNC_BADGE.local;
 
   return (
     <header className="bg-gradient-to-r from-blue-600 to-blue-800 dark:from-blue-800 dark:to-gray-900 text-white shadow-lg transition-colors duration-200">
@@ -14,6 +23,14 @@ const Header = () => {
               <h1 className="text-2xl font-bold">Dog Crap Tracker</h1>
               <p className="text-xs text-blue-100">Rest-Pause Training Logger</p>
             </div>
+            <button
+              onClick={runSync}
+              title="Sync-Status – tippen für manuellen Sync"
+              className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 rounded-full px-3 py-1 text-xs font-medium transition-all"
+            >
+              <span className={`w-2 h-2 rounded-full ${badge.dot}`}></span>
+              {badge.label}
+            </button>
           </div>
 
           {/* User Selection */}
