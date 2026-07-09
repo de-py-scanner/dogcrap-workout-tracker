@@ -155,10 +155,12 @@ export const flushQueue = async () => {
 
 /**
  * Full sync: push pending local writes first, then pull the cloud state
- * into the local cache. If the cloud is still empty but local data exists
- * (first run after the upgrade), local data is migrated up instead.
+ * into the local cache. The cloud is the source of truth — a stale local
+ * cache never gets uploaded on its own (that would resurrect deliberately
+ * deleted data). To seed the cloud from local data, use the Settings
+ * import features, which enqueue an explicit replaceAll.
  *
- * Returns { enabled, migrated, pulled } and throws on network/API errors.
+ * Returns { enabled, pulled } and throws on network/API errors.
  */
 export const syncFromCloud = async () => {
   if (!isCloudEnabled()) return { enabled: false };
@@ -172,16 +174,6 @@ export const syncFromCloud = async () => {
   if (error) throw error;
 
   const cache = readCache();
-  const localWorkouts = cache?.workouts || [];
-
-  if (rows.length === 0 && localWorkouts.length > 0) {
-    // One-time migration: cloud is empty, local device has history
-    const { error: upError } = await supabase
-      .from('workouts')
-      .upsert(localWorkouts.map(toRow));
-    if (upError) throw upError;
-    return { enabled: true, migrated: localWorkouts.length, pulled: 0 };
-  }
 
   const merged = cache || {
     users: {
@@ -194,5 +186,5 @@ export const syncFromCloud = async () => {
   merged.workouts = rows.map((r) => r.data);
   writeCache(merged);
 
-  return { enabled: true, migrated: 0, pulled: rows.length };
+  return { enabled: true, pulled: rows.length };
 };

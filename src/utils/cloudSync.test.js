@@ -111,8 +111,8 @@ describe('cloudSync', () => {
     expect(data.workouts.map((w) => w.user_id).sort()).toEqual(['chris', 'denis']);
   });
 
-  it('migrates existing local data when the cloud is still empty', async () => {
-    // Pre-upgrade state: workouts in localStorage, nothing queued
+  it('empties the local cache when the cloud is empty (no auto-migration)', async () => {
+    // Stale cache on a device whose data was deliberately wiped in the cloud
     localStorage.setItem(
       'dogcrap_workout_data',
       JSON.stringify({
@@ -124,9 +124,9 @@ describe('cloudSync', () => {
 
     const result = await syncFromCloud();
 
-    expect(result.migrated).toBe(1);
-    expect(cloud.rows).toHaveLength(1);
-    expect(loadData().workouts).toHaveLength(1);
+    expect(result.pulled).toBe(0);
+    expect(cloud.rows).toHaveLength(0); // nothing gets uploaded on its own
+    expect(loadData().workouts).toHaveLength(0); // cloud is the source of truth
   });
 
   it('replaceAll collapses the queue and mirrors the full local state', async () => {

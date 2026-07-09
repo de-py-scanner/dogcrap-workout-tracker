@@ -1,5 +1,13 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+
+// Deterministisch im Lokal-Modus testen, unabhängig davon ob eine .env
+// mit Supabase-Keys existiert (Vitest lädt .env-Dateien mit)
+vi.mock('../utils/supabaseClient', () => ({
+  supabase: null,
+  isCloudEnabled: () => false
+}));
+
 import { AppProvider } from '../context/AppContext';
 import Header from './Header';
 
