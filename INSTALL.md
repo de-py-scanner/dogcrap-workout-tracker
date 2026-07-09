@@ -4,7 +4,7 @@ Die App ist eine Web-App — es gibt nichts aus dem App Store zu laden.
 Einmal eingerichtet, liegt sie wie eine normale App auf dem Home-Bildschirm
 und funktioniert auch offline im Gym.
 
-**App-Adresse:** `https://DEINE-URL.vercel.app` *(nach dem Vercel-Deploy hier eintragen)*
+**App-Adresse:** https://dogcrap-workout-tracker.vercel.app
 
 ## iPhone (Chris)
 
