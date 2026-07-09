@@ -1,5 +1,15 @@
 import { useApp } from '../context/AppContext';
 
+const NAV_ITEMS = [
+  { key: 'dashboard', label: 'Dashboard' },
+  { key: 'new-workout', label: '+ New Workout' },
+  { key: 'history', label: 'History' },
+  { key: 'analytics', label: 'Analytics' },
+  { key: 'competition', label: 'Competition' },
+  { key: 'templates', label: 'Templates' },
+  { key: 'settings', label: 'Settings' }
+];
+
 const SYNC_BADGE = {
   local: { dot: 'bg-gray-400', label: 'Lokal' },
   syncing: { dot: 'bg-yellow-300 animate-pulse', label: 'Sync…' },
@@ -61,78 +71,21 @@ const Header = () => {
           </div>
         </div>
 
-        {/* Navigation */}
-        <nav className="mt-4 flex gap-2 border-t border-blue-500 pt-3">
-          <button
-            onClick={() => setView('dashboard')}
-            className={`px-4 py-2 rounded-md font-medium transition-all ${
-              view === 'dashboard'
-                ? 'bg-white text-blue-700'
-                : 'text-white hover:bg-white/20'
-            }`}
-          >
-            Dashboard
-          </button>
-          <button
-            onClick={() => setView('new-workout')}
-            className={`px-4 py-2 rounded-md font-medium transition-all ${
-              view === 'new-workout'
-                ? 'bg-white text-blue-700'
-                : 'text-white hover:bg-white/20'
-            }`}
-          >
-            + New Workout
-          </button>
-          <button
-            onClick={() => setView('history')}
-            className={`px-4 py-2 rounded-md font-medium transition-all ${
-              view === 'history'
-                ? 'bg-white text-blue-700'
-                : 'text-white hover:bg-white/20'
-            }`}
-          >
-            History
-          </button>
-          <button
-            onClick={() => setView('analytics')}
-            className={`px-4 py-2 rounded-md font-medium transition-all ${
-              view === 'analytics'
-                ? 'bg-white text-blue-700'
-                : 'text-white hover:bg-white/20'
-            }`}
-          >
-            Analytics
-          </button>
-          <button
-            onClick={() => setView('competition')}
-            className={`px-4 py-2 rounded-md font-medium transition-all ${
-              view === 'competition'
-                ? 'bg-white text-blue-700'
-                : 'text-white hover:bg-white/20'
-            }`}
-          >
-            Competition
-          </button>
-          <button
-            onClick={() => setView('templates')}
-            className={`px-4 py-2 rounded-md font-medium transition-all ${
-              view === 'templates'
-                ? 'bg-white text-blue-700'
-                : 'text-white hover:bg-white/20'
-            }`}
-          >
-            Templates
-          </button>
-          <button
-            onClick={() => setView('settings')}
-            className={`px-4 py-2 rounded-md font-medium transition-all ${
-              view === 'settings'
-                ? 'bg-white text-blue-700'
-                : 'text-white hover:bg-white/20'
-            }`}
-          >
-            Settings
-          </button>
+        {/* Navigation: auf schmalen Screens horizontal scrollbar statt überlaufend */}
+        <nav className="mt-4 flex gap-2 border-t border-blue-500 pt-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {NAV_ITEMS.map(({ key, label }) => (
+            <button
+              key={key}
+              onClick={() => setView(key)}
+              className={`px-4 py-2 rounded-md font-medium transition-all whitespace-nowrap flex-shrink-0 ${
+                view === key
+                  ? 'bg-white text-blue-700'
+                  : 'text-white hover:bg-white/20'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </nav>
       </div>
     </header>
