@@ -575,23 +575,26 @@ When exercise selected, also shows:
 
 ### Common Questions
 
-**Q: Can I use on my phone?**
-A: Yes! Open browser and go to the URL. Best on laptop/desktop for now. Mobile app planned for Phase 3.
+**Q: Can I use it on my smartphone in the gym?**
+A: Yes! Open `https://de-py-scanner.github.io/dogcrap-workout-tracker/` in Chrome on Android (or Safari on iOS) and tap **"Add to Home screen" / "Install app"** to install it as a Progressive Web App (PWA).
 
 **Q: Can I sync between devices?**
-A: Not yet. Each device/browser has separate data. Export from one, import to another. Cloud sync planned for Phase 3.
+A: Each device/browser stores its own LocalStorage data. To transfer workouts between your PC and phone, go to **Settings → Export CSV / Create Backup** on one device and **Import from CSV (Smart Merge) / Restore Backup** on the other.
 
-**Q: Can I add custom exercises?**
-A: Not in UI yet. For now, ask developer to add to exercise database. Coming in Phase 2.
+**Q: Can I add custom exercises and templates?**
+A: Yes! You can add custom exercises directly during a workout session (`+ New`) or create full custom workout templates in the **Templates** tab.
 
-**Q: What if I forget to log a workout?**
-A: Just enter it later! You can backdate workouts by selecting the date.
+**Q: Does it have a Rest-Pause timer?**
+A: Yes (v1.2.0)! The built-in **Rest-Pause Timer** automatically starts a 45-second (~15 deep breaths) countdown whenever you log a mini-set, with 30s/45s/60s/90s presets and audio/vibration alerts.
 
-**Q: Can I edit a workout after saving?**
-A: Not currently. You can delete it and re-enter. Edit feature planned for Phase 2.
+**Q: Can I edit a workout or mini-set after saving?**
+A: Yes (v1.2.0)! You can edit draft mini-sets, click **Edit Sets** on any completed exercise during a workout, or open any past workout in **History** to edit sets inline or click **✏️ Edit in Session** to resume it.
+
+**Q: How do I know when to increase weight or rotate an exercise?**
+A: Open the **Analytics** tab to see the **🧠 DC Coach: Progression & Rotation Advisor** and **Estimated 1RM (Epley)**. It automatically flags when you hit 15+ total reps (time to add weight) or stall for 2+ sessions (time to rotate to a suggested alternative exercise).
 
 **Q: Is my data secure?**
-A: Yes! It never leaves your computer. Only you can access it. But YOU are responsible for backups.
+A: Yes! It never leaves your device. Only you can access it. Remember to export regular backups in **Settings**.
 
 ---
 
@@ -615,4 +618,4 @@ A: Yes! It never leaves your computer. Only you can access it. But YOU are respo
 
 ---
 
-*User Manual Version 1.0 | December 2024*
+*User Manual Version 1.2.0*

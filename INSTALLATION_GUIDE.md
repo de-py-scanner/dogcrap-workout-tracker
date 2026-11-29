@@ -447,25 +447,19 @@ npm run deploy
 
 **Manual GitHub Pages setup:**
 
-```bash
-# Build the project
-npm run build
+### Option 3: GitHub Pages (Automated via GitHub Actions - Recommended)
 
-# Create gh-pages branch
-git checkout --orphan gh-pages
+The repository includes an automated GitHub Actions workflow (`.github/workflows/deploy.yml`) that builds `./dist` and deploys it to GitHub Pages on every push to `master`:
 
-# Add and commit dist contents
-git --work-tree dist add --all
-git --work-tree dist commit -m "Deploy"
+1. Go to your repository on GitHub → **Settings → Pages**
+2. Under **Build and deployment → Source**, select **GitHub Actions**
+3. Every push to `master` automatically builds and deploys the app
+4. Live URL: `https://de-py-scanner.github.io/dogcrap-workout-tracker/`
 
-# Push to gh-pages branch
-git push origin HEAD:gh-pages --force
-
-# Back to main branch
-git checkout main
-```
-
-URL will be: `https://yourusername.github.io/dogcrap-tracker/`
+#### 📱 Installing as an App (PWA) on Android / iOS:
+1. Open `https://de-py-scanner.github.io/dogcrap-workout-tracker/` in **Chrome** (Android) or **Safari** (iOS)
+2. Tap the **Menu (⋮)** in Chrome (or **Share** in Safari) → **"Install app"** / **"Add to Home screen"**
+3. Launch the **DC Tracker** directly from your phone's home screen in the gym!
 
 ### Option 4: Local Network Access
 
@@ -691,4 +685,4 @@ If you can run `npm run dev` and see the app in your browser, you're all set! �
 
 **Happy Training! 💪**
 
-*Installation Guide Version 1.0 | December 2024*
+*Installation Guide Version 1.2.0*
