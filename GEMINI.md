@@ -4,7 +4,7 @@ This document provides foundational mandates and instructional context for the D
 
 ## 🚀 Project Overview
 
-The **Dog Crap Workout Tracker** is a professional React-based web application designed for tracking **Rest-Pause (Dog Crap) training sessions**. It allows users (specifically Chris & Denis) to systematically log high-intensity workouts, track progression through analytics, and manage workout templates.
+The **Dog Crap Workout Tracker (v1.3.0)** is a professional React-based web application (PWA) designed for tracking **Rest-Pause (Dog Crap) training sessions**. It allows users (Chris, Denis, and dynamically added athletes such as Dana) to systematically log high-intensity workouts with an integrated Rest-Pause Timer, track progression and Epley 1RM / plateau recommendations through analytics, manage workout templates, and synchronize across PC and smartphones via 1-Click Google Drive & Google Sheets Cloud Sync.
 
 ### Core Technologies
 - **Framework**: React 19 (Functional Components & Hooks)
@@ -91,8 +91,11 @@ npm run preview
 
 ## 📁 Key Files and Directories
 - `src/App.jsx`: Main entry point and view routing logic.
-- `src/context/AppContext.jsx`: Central hub for application state and actions.
-- `src/utils/storage.js`: Primary interface for data persistence.
-- `src/utils/exerciseRegistry.js`: Centralized database of exercises and muscle groups.
-- `src/components/WorkoutSession.jsx`: Logic for recording an active workout.
-- `src/components/Analytics.jsx`: Data visualization logic using Recharts.
+- `src/context/AppContext.jsx`: Central hub for application state, multi-athlete management, and workout actions.
+- `src/utils/storage.js`: Primary interface for `localStorage` data persistence and CSV/JSON import/export.
+- `src/utils/cloudSync.js`: 1-Click 2-way Cloud Sync with Google Drive / Google Sheets (`google-drive-sync.gs`), GitHub Gist, and Smartphone QR-Code pairing.
+- `src/utils/exerciseRegistry.js`: Centralized database of exercises and muscle groups (with legacy facade in `src/utils/exercises.js`).
+- `src/utils/calculations.js`: Analytics calculations, Epley Estimated 1RM, and DC Coach progression/plateau rotation logic.
+- `src/components/WorkoutSession.jsx`: Logic for recording and inline-editing an active or resumed workout.
+- `src/components/RestPauseTimer.jsx`: Integrated Rest-Pause countdown timer with DC presets, breath counter, and audio/vibration alerts.
+- `src/components/Analytics.jsx`: Data visualization logic using Recharts and DC Coach recommendations.

@@ -28,13 +28,22 @@
    ```
    (Or whatever port is shown in your terminal)
 
-### Switching Between Users
+### Switching, Adding & Deleting Athletes (v1.3.0)
 
-At the top-right of the screen, you'll see two buttons:
-- **Chris** (blue when active)
-- **Denis** (blue when active)
+At the top-right of the header, you'll see the athlete profile bar (`Training as:`):
+- **Chris** and **Denis** are available by default.
+- **Switch Athlete**: Click any athlete's name to view and log their workouts.
+- **Add New Athlete (e.g., Dana)**: Click **`+ User`** in the header (or go to **Settings → 👥 Athlete Profiles**) and enter the new athlete's name.
+- **Delete Athlete**: Click the **`×`** next to an athlete's name in the header (or the **`🗑️`** icon in **Settings → 👥 Athlete Profiles**). At least one athlete profile must remain active.
+- **Change Athlete on a Workout**: Open any workout in **History** (or click **`✏️ Edit in Session`**) and use the **`Athlete:`** dropdown to reassign the workout to Chris, Denis, Dana, or any other registered athlete!
 
-Simply click the button to switch users. All data is separated by user automatically.
+### 1-Click Google Drive & Smartphone Cloud Sync (v1.3.0)
+
+The app includes built-in 2-way Cloud Sync (`src/utils/cloudSync.js` & `google-drive-sync.gs`):
+- **Auto-Sync Before Training**: Opening the app automatically pulls and smart-merges the latest workouts from Google Drive.
+- **Auto-Sync After Training**: Clicking **`✓ Finish & Auto-Sync Workout`** automatically uploads your completed session to Google Drive (and updates your Google Sheets table if attached).
+- **1-Tap Manual Sync**: Tap **`☁️ Sync`** in the top header anytime.
+- **Smartphone QR-Code Pairing**: In **Settings → ☁️ 1-Click Cloud Sync**, click **`📷 Show Smartphone QR Code`** and scan it with your phone camera to connect your smartphone immediately.
 
 ---
 
@@ -618,4 +627,4 @@ A: Yes! It never leaves your device. Only you can access it. Remember to export 
 
 ---
 
-*User Manual Version 1.2.0*
+*User Manual Version 1.3.0*

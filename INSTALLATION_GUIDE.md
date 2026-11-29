@@ -461,6 +461,12 @@ The repository includes an automated GitHub Actions workflow (`.github/workflows
 2. Tap the **Menu (⋮)** in Chrome (or **Share** in Safari) → **"Install app"** / **"Add to Home screen"**
 3. Launch the **DC Tracker** directly from your phone's home screen in the gym!
 
+#### ☁️ Setting Up 1-Click Google Drive & Google Sheets Auto-Sync (v1.3.0):
+1. Open [google-drive-sync.gs](google-drive-sync.gs) in the project root (or click **📋 Copy Google Drive Script** in **Settings → Cloud Sync**).
+2. Create a new project at [script.google.com](https://script.google.com) (or via **Extensions → Apps Script** inside a Google Sheet), replace `myFunction()` with the script, and save.
+3. Click **Deploy → New deployment** → Type: **Web app**, Execute as: **Me**, Who has access: **Anyone** (`Jeder` without Google Account).
+4. Paste the generated `https://script.google.com/macros/s/.../exec` URL in **Settings → Cloud Sync** (or scan the **📷 Smartphone QR Code** on your phone).
+
 ### Option 4: Local Network Access
 
 Share with others on your local network:
@@ -685,4 +691,4 @@ If you can run `npm run dev` and see the app in your browser, you're all set! �
 
 **Happy Training! 💪**
 
-*Installation Guide Version 1.2.0*
+*Installation Guide Version 1.3.0*

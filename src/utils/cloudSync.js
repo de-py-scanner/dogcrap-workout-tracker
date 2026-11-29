@@ -99,7 +99,7 @@ export const saveSyncConfig = (updates) => {
 export const buildSyncPayload = () => {
   const appData = loadData();
   return {
-    version: '1.2.0',
+    version: '1.3.0',
     updatedAt: new Date().toISOString(),
     data: appData,
     customExercises: getCustomExercises(),

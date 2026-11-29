@@ -20,11 +20,20 @@ Settings → Create Full Backup → Save to cloud
 
 ## 🚀 Quick Start (5 Steps)
 
-1. **Switch User** → Click Chris or Denis (top-right)
-2. **New Workout** → Choose date + Plan A or B
-3. **Add Exercise** → Select muscle group + exercise
-4. **Log Sets** → Enter weight + reps for each mini-set
-5. **Finish** → Click "Finish Workout" button
+1. **Select / Add Athlete** → Click Chris, Denis, or `+ User` (top-right)
+2. **New Workout** → Choose date + Plan A or B (and optional Template)
+3. **Add Exercise** → Select muscle group + exercise (or tap a Template exercise)
+4. **Log Sets + Rest-Pause Timer** → Enter weight + reps; the 45s (~15 breaths) timer auto-starts!
+5. **Finish & Auto-Sync** → Click "✓ Finish & Auto-Sync Workout" to save and sync to Google Drive
+
+---
+
+## 👥 How-To: Athlete Management & Reassignment (v1.3.0)
+
+- **Add Athlete (e.g., Dana)**: Click `+ User` in the top header or go to **Settings → 👥 Athlete Profiles**
+- **Delete Athlete**: Click `×` next to the athlete in the header or `🗑️` in **Settings → 👥 Athlete Profiles**
+- **Change Athlete on a Workout**: Open the workout in **History** (or click `✏️ Edit in Session`) and select the athlete in the **`Athlete:`** dropdown
+- **Smartphone Sync**: Tap `☁️ Sync` in the header or scan the QR code under **Settings → Cloud Sync → 📷 Show Smartphone QR Code**
 
 ---
 
@@ -284,4 +293,4 @@ Track these for best results:
 
 ---
 
-*Version 1.0 | December 2024 | Track Hard, Back Up Harder! 💪💾*
+*Version 1.3.0 | Track Hard, Sync Automatically! 💪☁️*

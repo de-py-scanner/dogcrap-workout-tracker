@@ -5,13 +5,15 @@ A professional web-based workout tracking application for **Rest-Pause (Dog Crap
 ## 🚀 Features
 
 ### Core Functionality
-- ✅ **Multi-User Support**: Switch between Chris and Denis profiles
+- ✅ **Dynamic Multi-Athlete Support**: Switch between Chris, Denis, or add/delete custom athlete profiles (e.g., Dana) anytime (v1.3.0)
+- ✅ **Flexible Athlete Reassignment**: Change which athlete performed a workout directly in History or `Edit in Session` (v1.3.0)
+- ✅ **1-Click Google Drive & Google Sheets Cloud Sync**: Automatically sync workouts & populate Google Sheets on `"✓ Finish Workout"`, on app startup, or via the Header `☁️ Sync` button + Smartphone QR-Code pairing (v1.3.0)
 - ✅ **Plan A/B Tracking**: Separate workout plans for upper body and legs/arms
 - ✅ **Rest-Pause Mini-Sets**: Record individual mini-sets with weight and reps
 - ✅ **Real-time Calculations**: Auto-calculate total reps and volume
 - ✅ **Workout History**: Complete chronological log of all sessions
 - ✅ **Progress Analytics**: Visual charts for strength and volume progression
-- ✅ **CSV Export/Import**: Export data for backup and import workouts from CSV files (v1.1.2)
+- ✅ **CSV Export/Import**: Per-athlete CSV export (`Denis only`, `Chris only`, custom athletes, or `All`) and CSV import with Smart Merge (v1.3.0)
 - ✅ **Full Backup/Restore**: JSON backup for complete data preservation
 - ✅ **Last Workout Comparison**: See your previous performance instantly when selecting exercises (v1.1.0)
 - ✅ **Dark Mode Theme**: Full dark mode support with toggle switch (v1.1.1)
@@ -20,8 +22,8 @@ A professional web-based workout tracking application for **Rest-Pause (Dog Crap
 - ✅ **Rest-Pause Timer**: Built-in countdown timer (30s/45s/60s/90s) with breath counter, auto-start on mini-set, and audio/vibration alerts (v1.2.0)
 - ✅ **Inline Set & Workout Editing**: Edit draft sets, modify completed exercises, or reopen historical workouts in session mode (v1.2.0)
 - ✅ **DC Coach & 1RM Analytics**: Epley Estimated 1RM tracking, automatic weight-increase alerts (15+ reps), plateau/exercise-rotation detection, and Blast/Cruise advisor (v1.2.0)
-- ✅ **PWA & Mobile Ready**: Installable on Android/iOS home screens with optimized vendor bundle splitting (v1.2.0)
-- ✅ **Comprehensive Testing**: Vitest integration with 26 automated tests (v1.2.0)
+- ✅ **PWA & Mobile Ready**: Responsive mobile navigation and installable on Android/iOS home screens via GitHub Pages (v1.3.0)
+- ✅ **Comprehensive Testing**: Vitest integration with 28 automated tests (v1.3.0)
 
 ### Training Plans
 
@@ -388,7 +390,15 @@ export const EXERCISE_DATABASE = {
 
 ### ✅ Completed Features
 
-#### v1.2.0 (Current)
+#### v1.3.0 (Current)
+- ✅ **Dynamic Athlete Management** - Add new training partners (e.g., Dana) via `+ User` in the Header or `👥 Athlete Profiles` in Settings, and delete profiles anytime
+- ✅ **Flexible Workout Athlete Reassignment** - Change which athlete performed a workout via the `Athlete:` dropdown in `WorkoutDetail` or `Edit in Session`
+- ✅ **1-Click Google Drive & Google Sheets Cloud Sync** - Automatic 2-way Smart Merge sync on `"✓ Finish Workout"`, on app startup, and via the Header `☁️ Sync` button (updates both `dogcrap_cloud_sync.json` on Drive and Google Sheets rows via `google-drive-sync.gs`)
+- ✅ **Smartphone QR-Code Pairing** - Scan the QR code in Settings to connect any smartphone to your Google Drive sync endpoint in 2 seconds
+- ✅ **Dynamic Per-Athlete CSV Exports** - Dedicated export buttons for `Denis only`, `Chris only`, every custom athlete, and `All Workouts`
+- ✅ **Mobile-Responsive Navigation** - Multi-row wrapping navigation bar preventing horizontal overflow on smartphones
+
+#### v1.2.0
 - ✅ **Rest-Pause Timer (`RestPauseTimer.jsx`)** - Integrated countdown with DC presets (30s/45s/60s/90s), deep-breath counter, auto-start on mini-set logging, and Web Audio / vibration alerts
 - ✅ **Full Set & Exercise Editing** - Inline editing of draft mini-sets, completed exercises in active sessions, and historical workouts in `WorkoutDetail` (plus "Edit in Session" resume mode and 1-tap weight quick-fill)
 - ✅ **DC Coach & Estimated 1RM** - Epley 1RM calculations, weight increase prompts at 15+ reps, 2-session plateau detection with suggested alternative exercises, and Blast/Cruise deload alerts
@@ -533,4 +543,4 @@ npm run dev
 
 **Built with 💪 for serious training tracking**
 
-*Version 1.2.0*
+*Version 1.3.0*

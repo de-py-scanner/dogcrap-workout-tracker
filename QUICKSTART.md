@@ -11,9 +11,9 @@ npm run dev
 
 Open your browser to: **http://localhost:5173**
 
-### 2. Choose Your Profile
+### 2. Choose or Add Your Athlete Profile
 
-Click on **Chris** or **Denis** in the top-right corner.
+Click on **Chris** or **Denis** in the top-right corner, or click **`+ User`** to add a new training partner (e.g., **Dana**). You can also reassign any workout's athlete later via the **`Athlete:`** dropdown in `WorkoutDetail` or `Edit in Session`.
 
 ### 3. Start Your First Workout
 

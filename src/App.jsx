@@ -49,7 +49,7 @@ function AppContent() {
       <main>{renderView()}</main>
       <footer className="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 mt-12 transition-colors duration-200">
         <div className="container mx-auto px-4 py-6 text-center text-sm text-gray-600 dark:text-gray-400">
-          <p>Dog Crap Workout Tracker v1.2.0 - Built for Chris & Denis</p>
+          <p>Dog Crap Workout Tracker v1.3.0 - Built for Chris & Denis</p>
           <p className="mt-1">Rest-Pause Training Logger • Data stored locally in your browser</p>
         </div>
       </footer>

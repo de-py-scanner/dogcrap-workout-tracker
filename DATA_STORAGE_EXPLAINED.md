@@ -78,9 +78,13 @@ Chrome Data   ≠   Firefox Data   ≠   Safari Data
 - Use Incognito Mode
 - Delete browser cookies
 
-## Solution: Regular Backups! 💾
+## Solution: 1-Click Google Drive Cloud Sync & Backups! ☁️💾
 
-### Weekly Backup Routine (2 minutes)
+### Option A: Automatic Google Drive & Google Sheets Sync (v1.3.0)
+- Every time you open the app or click **"✓ Finish & Auto-Sync Workout"** (or **"☁️ Sync"** in the header), your browser automatically syncs with your **Google Drive** (`dogcrap_cloud_sync.json`) and updates your **Google Sheets** table using a Smart Merge across all athletes (Chris, Denis, Dana, etc.).
+- To pair a new smartphone, open **Settings → Cloud Sync → 📷 Show Smartphone QR Code** and scan it with your phone camera!
+
+### Option B: Manual Weekly Backup Routine (2 minutes)
 
 ```
 Every Sunday:
