@@ -5,25 +5,25 @@ import { getTemplatesForPlan } from '../utils/workoutTemplates';
 import WorkoutSession from './WorkoutSession';
 
 const NewWorkout = () => {
-  const { createWorkout, getLastWorkout, currentUser } = useApp();
+  const { createWorkout, getLastWorkout, activeWorkout } = useApp();
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split('T')[0],
     plan: 'A',
     template: '',
     notes: ''
   });
-  const [workoutStarted, setWorkoutStarted] = useState(false);
+  const [workoutStarted, setWorkoutStarted] = useState(() => Boolean(activeWorkout?.isResumed));
 
   const muscles = getMusclesForPlan(formData.plan);
   const lastWorkout = getLastWorkout(formData.plan);
   const availableTemplates = getTemplatesForPlan(formData.plan);
 
   const handleStartWorkout = () => {
-    const workout = createWorkout(formData);
+    createWorkout(formData);
     setWorkoutStarted(true);
   };
 
-  if (workoutStarted) {
+  if ((workoutStarted || activeWorkout?.isResumed) && activeWorkout) {
     return <WorkoutSession />;
   }
 
@@ -121,8 +121,8 @@ const NewWorkout = () => {
                 key={muscle}
                 className={`px-3 py-1 rounded-full text-sm font-medium ${
                   formData.plan === 'A'
-                    ? 'bg-blue-100 text-blue-700'
-                    : 'bg-green-100 text-green-700'
+                    ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
+                    : 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
                 }`}
               >
                 {muscle}

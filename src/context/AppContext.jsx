@@ -1,7 +1,5 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useCallback } from 'react';
 import {
-  loadData,
-  saveData,
   getCurrentUser,
   setCurrentUser as saveCurrentUser,
   getUserWorkouts,
@@ -14,6 +12,7 @@ import {
 
 const AppContext = createContext();
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useApp = () => {
   const context = useContext(AppContext);
   if (!context) {
@@ -23,24 +22,21 @@ export const useApp = () => {
 };
 
 export const AppProvider = ({ children }) => {
-  const [currentUser, setCurrentUserState] = useState(getCurrentUser());
-  const [workouts, setWorkouts] = useState([]);
+  const [currentUser, setCurrentUserState] = useState(() => getCurrentUser());
+  const [workouts, setWorkouts] = useState(() => getUserWorkouts(getCurrentUser()));
   const [activeWorkout, setActiveWorkout] = useState(null);
   const [view, setView] = useState('dashboard'); // dashboard, new-workout, workout-detail
 
-  // Load user workouts on user change
-  useEffect(() => {
-    refreshWorkouts();
-  }, [currentUser]);
-
-  const refreshWorkouts = () => {
-    const userWorkouts = getUserWorkouts(currentUser);
+  const refreshWorkouts = useCallback((userOverride) => {
+    const targetUser = userOverride || currentUser;
+    const userWorkouts = getUserWorkouts(targetUser);
     setWorkouts(userWorkouts);
-  };
+  }, [currentUser]);
 
   const switchUser = (userId) => {
     setCurrentUserState(userId);
     saveCurrentUser(userId);
+    setWorkouts(getUserWorkouts(userId));
     setActiveWorkout(null);
     setView('dashboard');
   };

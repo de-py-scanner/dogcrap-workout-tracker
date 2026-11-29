@@ -13,7 +13,7 @@ import {
 import { seedDatabase, getSeedDataStats } from '../utils/seedData';
 
 const Settings = () => {
-  const { currentUser, refreshWorkouts } = useApp();
+  const { currentUser } = useApp();
   const { isDarkMode, toggleTheme } = useTheme();
   const [importStatus, setImportStatus] = useState('');
   const [seedStatus, setSeedStatus] = useState('');

@@ -3,8 +3,7 @@ import { WORKOUT_TEMPLATES } from '../utils/workoutTemplates';
 import {
   MUSCLE_GROUPS,
   getExercisesByMuscleGroup,
-  addCustomExercise,
-  getAllExercises
+  addCustomExercise
 } from '../utils/exerciseRegistry';
 
 const WorkoutTemplateManager = () => {

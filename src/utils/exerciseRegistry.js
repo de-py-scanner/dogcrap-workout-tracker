@@ -1,19 +1,19 @@
 /**
  * Exercise Registry - Centralized database of all exercises
- * Combines built-in exercises from templates with user-created custom exercises
+ * Combines built-in exercises (from templates + base catalog) with user-created custom exercises
  */
 
 import { WORKOUT_TEMPLATES } from './workoutTemplates';
 
-/**
- * Standard muscle group categories
- */
-export const MUSCLE_GROUPS = [
+export const PLAN_A_MUSCLES = [
   'Chest',
   'Shoulders',
   'Triceps',
   'Back Width',
-  'Back Thickness',
+  'Back Thickness'
+];
+
+export const PLAN_B_MUSCLES = [
   'Biceps',
   'Forearms',
   'Quads',
@@ -22,12 +22,127 @@ export const MUSCLE_GROUPS = [
 ];
 
 /**
- * Extract all unique exercises from built-in templates
+ * Standard muscle group categories
+ */
+export const MUSCLE_GROUPS = [...PLAN_A_MUSCLES, ...PLAN_B_MUSCLES];
+
+/**
+ * Comprehensive base exercise catalog by muscle group
+ */
+export const BASE_EXERCISE_DATABASE = {
+  'Chest': [
+    'Flat Barbell Bench Press',
+    'Incline Barbell Bench Press',
+    'Flat Dumbbell Press',
+    'Incline Dumbbell Press',
+    'Incline Machine Press',
+    'Dumbbell Flyes',
+    'Cable Crossovers',
+    'Dips (Chest)',
+    'Push-ups (Weighted)'
+  ],
+  'Shoulders': [
+    'Barbell Overhead Press',
+    'Dumbbell Overhead Press',
+    'Dumbbell Shoulder Press',
+    'Standing Shoulder Press Machine',
+    'Arnold Press',
+    'Lateral Raises',
+    'Cable Lateral Raises',
+    'Front Raises',
+    'Rear Delt Flyes',
+    'Face Pulls',
+    'Upright Rows'
+  ],
+  'Triceps': [
+    'Close-Grip Bench Press',
+    'Tricep Dips',
+    'Skull Crushers',
+    'EZ-Bar Lying Extensions',
+    'Cable Pushdowns',
+    'Overhead Tricep Extension',
+    'Diamond Push-ups'
+  ],
+  'Back Width': [
+    'Pull-ups',
+    'Lat Pulldowns',
+    'Close-Grip Pulldowns',
+    'Lat Pulldown Machine',
+    'Wide-Grip Rows',
+    'T-Bar Rows',
+    'Cable Rows',
+    'Straight-Arm Pulldowns'
+  ],
+  'Back Thickness': [
+    'Barbell Rows',
+    'Dumbbell Rows',
+    'Deadlifts',
+    'Rack Pulls',
+    'Seated Cable Rows',
+    'Seated Row Machine',
+    'Chest-Supported Rows'
+  ],
+  'Biceps': [
+    'Barbell Curls',
+    'Standing Barbell Curls',
+    'Dumbbell Curls',
+    'Alternating Dumbbell Curls',
+    'Standing Dumbbell Curls',
+    'Hammer Curls',
+    'Preacher Curls',
+    'Concentration Curls',
+    'Cable Curls',
+    'Incline Dumbbell Curls'
+  ],
+  'Forearms': [
+    'Wrist Curls',
+    'Reverse Wrist Curls',
+    'Hammer Curls',
+    'Hammer Preacher Curls',
+    'Reverse Cable Curls',
+    'Farmer Walks',
+    'Reverse Curls',
+    'Plate Pinches'
+  ],
+  'Quads': [
+    'Barbell Squats',
+    'Squats',
+    'Front Squats',
+    'Leg Press',
+    'Hack Squats',
+    'Lunges',
+    'Bulgarian Split Squats',
+    'Leg Extensions'
+  ],
+  'Hamstrings': [
+    'Romanian Deadlifts',
+    'Leg Curls',
+    'Lying Leg Curls',
+    'Seated Leg Curls',
+    'Stiff-Leg Deadlifts',
+    'Good Mornings',
+    'Glute-Ham Raises',
+    'Nordic Curls'
+  ],
+  'Calves': [
+    'Standing Calf Raises',
+    'Seated Calf Raises',
+    'Calf Press Machine',
+    'Donkey Calf Raises',
+    'Calf Press on Leg Press',
+    'Single-Leg Calf Raises'
+  ]
+};
+
+const CUSTOM_EXERCISES_KEY = 'dogcrap_custom_exercises';
+
+/**
+ * Extract and merge all unique exercises from built-in templates and base catalog
  */
 const extractBuiltInExercises = () => {
   const exerciseMap = new Map();
 
-  // Iterate through all templates and collect exercises
+  // 1. Add template exercises first (they include rich metadata like technique & alternatives)
   Object.values(WORKOUT_TEMPLATES).forEach(template => {
     template.exercises.forEach(exercise => {
       const key = `${exercise.muscle_group}|${exercise.exercise_name}`.toLowerCase();
@@ -36,9 +151,26 @@ const extractBuiltInExercises = () => {
         exerciseMap.set(key, {
           muscle_group: exercise.muscle_group,
           exercise_name: exercise.exercise_name,
-          technique: exercise.technique,
-          target_reps: exercise.target_reps,
+          technique: exercise.technique || 'Rest-Pause',
+          target_reps: exercise.target_reps || '11-15 total',
           alternatives: exercise.alternatives || [],
+          isBuiltIn: true
+        });
+      }
+    });
+  });
+
+  // 2. Add base catalog exercises if not already present
+  Object.entries(BASE_EXERCISE_DATABASE).forEach(([muscleGroup, exercises]) => {
+    exercises.forEach(exerciseName => {
+      const key = `${muscleGroup}|${exerciseName}`.toLowerCase();
+      if (!exerciseMap.has(key)) {
+        exerciseMap.set(key, {
+          muscle_group: muscleGroup,
+          exercise_name: exerciseName,
+          technique: 'Rest-Pause',
+          target_reps: '11-15 total',
+          alternatives: [],
           isBuiltIn: true
         });
       }
@@ -49,34 +181,107 @@ const extractBuiltInExercises = () => {
 };
 
 /**
- * Built-in exercises extracted from templates
+ * Built-in exercises extracted from templates and base catalog
  */
 export const BUILT_IN_EXERCISES = extractBuiltInExercises();
 
 /**
- * Get custom exercises from localStorage
+ * Normalize legacy object format { [muscleGroup]: ['Name'] } or array format into standard array of exercise objects
  */
-export const getCustomExercises = () => {
-  const saved = localStorage.getItem('dogcrap_custom_exercises');
-  return saved ? JSON.parse(saved) : [];
+const normalizeCustomExercises = (parsed) => {
+  if (!parsed) return { list: [], migrated: false };
+
+  if (Array.isArray(parsed)) {
+    return {
+      list: parsed
+        .filter(ex => ex && ex.muscle_group && ex.exercise_name)
+        .map(ex => ({
+          muscle_group: ex.muscle_group,
+          exercise_name: ex.exercise_name,
+          technique: ex.technique || 'Rest-Pause',
+          target_reps: ex.target_reps || '11-15 total',
+          alternatives: Array.isArray(ex.alternatives) ? ex.alternatives : [],
+          isBuiltIn: false,
+          createdAt: ex.createdAt || new Date().toISOString()
+        })),
+      migrated: false
+    };
+  }
+
+  if (typeof parsed === 'object') {
+    const migratedList = [];
+    Object.entries(parsed).forEach(([muscleGroup, names]) => {
+      if (Array.isArray(names)) {
+        names.forEach(name => {
+          if (typeof name === 'string' && name.trim()) {
+            migratedList.push({
+              muscle_group: muscleGroup,
+              exercise_name: name.trim(),
+              technique: 'Rest-Pause',
+              target_reps: '11-15 total',
+              alternatives: [],
+              isBuiltIn: false,
+              createdAt: new Date().toISOString()
+            });
+          }
+        });
+      }
+    });
+    return { list: migratedList, migrated: true };
+  }
+
+  return { list: [], migrated: false };
 };
 
 /**
- * Save custom exercises to localStorage
+ * Save custom exercises to localStorage (always as normalized array)
  */
 export const saveCustomExercises = (exercises) => {
-  localStorage.setItem('dogcrap_custom_exercises', JSON.stringify(exercises));
+  try {
+    const { list } = normalizeCustomExercises(exercises);
+    localStorage.setItem(CUSTOM_EXERCISES_KEY, JSON.stringify(list));
+    return true;
+  } catch (error) {
+    console.error('Error saving custom exercises:', error);
+    return false;
+  }
 };
 
 /**
- * Get all exercises (built-in + custom)
+ * Get custom exercises from localStorage (automatically migrates legacy format)
+ */
+export const getCustomExercises = () => {
+  try {
+    const saved = localStorage.getItem(CUSTOM_EXERCISES_KEY);
+    if (!saved) return [];
+    const parsed = JSON.parse(saved);
+    const { list, migrated } = normalizeCustomExercises(parsed);
+    if (migrated) {
+      saveCustomExercises(list);
+    }
+    return list;
+  } catch (error) {
+    console.error('Error loading custom exercises:', error);
+    return [];
+  }
+};
+
+/**
+ * Get all exercises (built-in + custom), deduplicated by muscle_group + exercise_name
  */
 export const getAllExercises = () => {
-  return [...BUILT_IN_EXERCISES, ...getCustomExercises()];
+  const map = new Map();
+  [...BUILT_IN_EXERCISES, ...getCustomExercises()].forEach(ex => {
+    const key = `${ex.muscle_group}|${ex.exercise_name}`.toLowerCase();
+    if (!map.has(key)) {
+      map.set(key, ex);
+    }
+  });
+  return Array.from(map.values());
 };
 
 /**
- * Get exercises filtered by muscle group
+ * Get exercises filtered by muscle group (returns exercise objects)
  */
 export const getExercisesByMuscleGroup = (muscleGroup) => {
   const allExercises = getAllExercises();
@@ -84,7 +289,21 @@ export const getExercisesByMuscleGroup = (muscleGroup) => {
 };
 
 /**
- * Search for an exercise by name (case-insensitive)
+ * Get exercise names for a muscle group (returns string[])
+ */
+export const getExerciseNamesByMuscleGroup = (muscleGroup) => {
+  return getExercisesByMuscleGroup(muscleGroup).map(ex => ex.exercise_name);
+};
+
+/**
+ * Get muscle groups for a specific plan ('A' or 'B')
+ */
+export const getMusclesForPlan = (plan) => {
+  return plan === 'A' ? PLAN_A_MUSCLES : PLAN_B_MUSCLES;
+};
+
+/**
+ * Search for an exercise by exact name (case-insensitive)
  */
 export const findExerciseByName = (exerciseName) => {
   const allExercises = getAllExercises();
@@ -111,20 +330,22 @@ export const exerciseExists = (exerciseName, muscleGroup = null) => {
  * Add a new custom exercise
  */
 export const addCustomExercise = (exercise) => {
-  // Check if exercise already exists
-  if (exerciseExists(exercise.exercise_name, exercise.muscle_group)) {
-    throw new Error(`Exercise "${exercise.exercise_name}" already exists for ${exercise.muscle_group}`);
+  // Validate required fields
+  if (!exercise || !exercise.muscle_group || !exercise.exercise_name?.trim()) {
+    throw new Error('Muscle group and exercise name are required');
   }
 
-  // Validate required fields
-  if (!exercise.muscle_group || !exercise.exercise_name) {
-    throw new Error('Muscle group and exercise name are required');
+  const cleanName = exercise.exercise_name.trim();
+
+  // Check if exercise already exists
+  if (exerciseExists(cleanName, exercise.muscle_group)) {
+    throw new Error(`Exercise "${cleanName}" already exists for ${exercise.muscle_group}`);
   }
 
   const customExercises = getCustomExercises();
   const newExercise = {
     muscle_group: exercise.muscle_group,
-    exercise_name: exercise.exercise_name,
+    exercise_name: cleanName,
     technique: exercise.technique || 'Rest-Pause',
     target_reps: exercise.target_reps || '11-15 total',
     alternatives: exercise.alternatives || [],
@@ -149,7 +370,7 @@ export const deleteCustomExercise = (exerciseName, muscleGroup) => {
   );
 
   saveCustomExercises(filtered);
-  return filtered.length < customExercises.length; // Returns true if deleted
+  return filtered.length < customExercises.length;
 };
 
 /**
@@ -158,13 +379,14 @@ export const deleteCustomExercise = (exerciseName, muscleGroup) => {
 export const getExerciseStats = () => {
   const builtIn = BUILT_IN_EXERCISES;
   const custom = getCustomExercises();
+  const all = getAllExercises();
 
   return {
-    totalExercises: builtIn.length + custom.length,
+    totalExercises: all.length,
     builtInExercises: builtIn.length,
     customExercises: custom.length,
     byMuscleGroup: MUSCLE_GROUPS.reduce((acc, group) => {
-      const count = getAllExercises().filter(ex => ex.muscle_group === group).length;
+      const count = all.filter(ex => ex.muscle_group === group).length;
       if (count > 0) {
         acc[group] = count;
       }
@@ -175,7 +397,6 @@ export const getExerciseStats = () => {
 
 /**
  * Get unique muscle groups from all exercises
- * (includes custom muscle groups that users might have added)
  */
 export const getAllMuscleGroups = () => {
   const allExercises = getAllExercises();
@@ -200,7 +421,6 @@ export const formatExerciseDisplay = (exercise) => {
 
 /**
  * Get suggested alternatives for an exercise
- * (finds exercises in the same muscle group)
  */
 export const getSuggestedAlternatives = (muscleGroup, excludeExercise = null) => {
   const exercises = getExercisesByMuscleGroup(muscleGroup);

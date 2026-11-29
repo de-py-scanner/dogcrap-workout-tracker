@@ -376,7 +376,6 @@ export const importFromCSV = (csvString, strategy = 'merge') => {
     const data = loadData();
     let imported = 0;
     let skipped = 0;
-    let replaced = 0;
 
     if (strategy === 'replace') {
       // Replace all workouts

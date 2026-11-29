@@ -17,7 +17,11 @@ A professional web-based workout tracking application for **Rest-Pause (Dog Crap
 - ✅ **Dark Mode Theme**: Full dark mode support with toggle switch (v1.1.1)
 - ✅ **Workout Template Manager**: Create custom workout templates with drag-and-drop exercise selection (v1.1.2)
 - ✅ **Exercise Registry**: Centralized database of 30+ exercises organized by 10 muscle groups (v1.1.2)
-- ✅ **Comprehensive Testing**: Vitest integration with automated tests (v1.1.1)
+- ✅ **Rest-Pause Timer**: Built-in countdown timer (30s/45s/60s/90s) with breath counter, auto-start on mini-set, and audio/vibration alerts (v1.2.0)
+- ✅ **Inline Set & Workout Editing**: Edit draft sets, modify completed exercises, or reopen historical workouts in session mode (v1.2.0)
+- ✅ **DC Coach & 1RM Analytics**: Epley Estimated 1RM tracking, automatic weight-increase alerts (15+ reps), plateau/exercise-rotation detection, and Blast/Cruise advisor (v1.2.0)
+- ✅ **PWA & Mobile Ready**: Installable on Android/iOS home screens with optimized vendor bundle splitting (v1.2.0)
+- ✅ **Comprehensive Testing**: Vitest integration with 26 automated tests (v1.2.0)
 
 ### Training Plans
 
@@ -384,6 +388,14 @@ export const EXERCISE_DATABASE = {
 
 ### ✅ Completed Features
 
+#### v1.2.0 (Current)
+- ✅ **Rest-Pause Timer (`RestPauseTimer.jsx`)** - Integrated countdown with DC presets (30s/45s/60s/90s), deep-breath counter, auto-start on mini-set logging, and Web Audio / vibration alerts
+- ✅ **Full Set & Exercise Editing** - Inline editing of draft mini-sets, completed exercises in active sessions, and historical workouts in `WorkoutDetail` (plus "Edit in Session" resume mode and 1-tap weight quick-fill)
+- ✅ **DC Coach & Estimated 1RM** - Epley 1RM calculations, weight increase prompts at 15+ reps, 2-session plateau detection with suggested alternative exercises, and Blast/Cruise deload alerts
+- ✅ **Unified Exercise Registry** - Consolidated `exercises.js` and `exerciseRegistry.js` with automatic migration of legacy LocalStorage custom exercises
+- ✅ **PWA & Bundle Optimization** - Added `manifest.json`, mobile meta tags for Android/iOS home screen installation, and Rollup vendor chunk splitting
+- ✅ **Expanded Test Suite & Zero Lint Errors** - 26 passing Vitest unit/component tests and clean ESLint check
+
 #### v1.1.2 (December 2024)
 - ✅ **Workout Template Manager** - New "Templates" tab for creating custom workout plans
 - ✅ **Exercise Registry** - Centralized database of 30+ exercises organized by 10 muscle groups
@@ -521,4 +533,4 @@ npm run dev
 
 **Built with 💪 for serious training tracking**
 
-*Version 1.1.2 - December 2024*
+*Version 1.2.0*
