@@ -44,7 +44,7 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 dark:bg-gray-900 transition-colors duration-200">
+    <div className="min-h-screen overflow-x-hidden bg-gray-100 dark:bg-gray-900 transition-colors duration-200">
       <Header />
       <main>{renderView()}</main>
       <footer className="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 mt-12 transition-colors duration-200">

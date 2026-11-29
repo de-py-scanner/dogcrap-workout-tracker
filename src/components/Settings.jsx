@@ -15,11 +15,12 @@ import {
   loadSyncConfig,
   saveSyncConfig,
   performCloudSync,
+  buildMagicSyncUrl,
   GOOGLE_APPS_SCRIPT_TEMPLATE
 } from '../utils/cloudSync';
 
 const Settings = () => {
-  const { currentUser, refreshWorkouts } = useApp();
+  const { refreshWorkouts } = useApp();
   const { isDarkMode, toggleTheme } = useTheme();
   const [importStatus, setImportStatus] = useState('');
   const [seedStatus, setSeedStatus] = useState('');
@@ -58,6 +59,22 @@ const Settings = () => {
     if (navigator.clipboard) {
       navigator.clipboard.writeText(GOOGLE_APPS_SCRIPT_TEMPLATE);
       alert('✅ Google Drive Apps Script copied to clipboard!');
+    }
+  };
+
+  const handleCopyMagicSmartphoneLink = () => {
+    const magicUrl = buildMagicSyncUrl();
+    if (!magicUrl) {
+      alert('Please enter your Google Drive Web App URL first.');
+      return;
+    }
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(magicUrl);
+      alert(
+        '📱 Smartphone Magic Sync Link copied!\n\n' +
+          'Send this link to your smartphone (e.g. via WhatsApp/Telegram/Email) and open it once: ' +
+          'it will automatically configure Google Drive Sync on your phone and load all workouts!'
+      );
     }
   };
 
@@ -284,13 +301,24 @@ const Settings = () => {
                     ? '▲ Hide 60-Second Google Drive Setup Guide'
                     : '▼ Show 60-Second Google Drive Setup Guide'}
                 </button>
-                <button
-                  type="button"
-                  onClick={handleCopyGDriveScript}
-                  className="px-3 py-1 text-xs font-medium bg-gray-200 dark:bg-gray-600 text-gray-800 dark:text-gray-100 rounded hover:bg-gray-300 dark:hover:bg-gray-500 transition"
-                >
-                  📋 Copy Google Drive Script
-                </button>
+                <div className="flex items-center gap-2">
+                  {syncConfig.gdriveWebhookUrl && (
+                    <button
+                      type="button"
+                      onClick={handleCopyMagicSmartphoneLink}
+                      className="px-3 py-1 text-xs font-semibold bg-green-600 text-white rounded hover:bg-green-700 transition"
+                    >
+                      📱 Copy Smartphone Sync Link
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleCopyGDriveScript}
+                    className="px-3 py-1 text-xs font-medium bg-gray-200 dark:bg-gray-600 text-gray-800 dark:text-gray-100 rounded hover:bg-gray-300 dark:hover:bg-gray-500 transition"
+                  >
+                    📋 Copy Google Drive Script
+                  </button>
+                </div>
               </div>
 
               {showGDriveGuide && (
@@ -459,9 +487,9 @@ const Settings = () => {
               onClick={() => handleExportUserCSV('denis')}
               className="w-full bg-indigo-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-indigo-700 transition flex items-center justify-between"
             >
-              <span>📊 Export Workouts (CSV)</span>
+              <span>📊 Export Denis Workouts (CSV)</span>
               <span className="text-sm opacity-90 font-semibold">
-                Denis only {currentUser === 'denis' ? '(Active)' : ''}
+                Denis only
               </span>
             </button>
 
@@ -469,9 +497,9 @@ const Settings = () => {
               onClick={() => handleExportUserCSV('chris')}
               className="w-full bg-blue-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-blue-700 transition flex items-center justify-between"
             >
-              <span>📊 Export Workouts (CSV)</span>
+              <span>📊 Export Chris Workouts (CSV)</span>
               <span className="text-sm opacity-90 font-semibold">
-                Chris only {currentUser === 'chris' ? '(Active)' : ''}
+                Chris only
               </span>
             </button>
 
@@ -480,7 +508,7 @@ const Settings = () => {
               className="w-full bg-purple-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-purple-700 transition flex items-center justify-between"
             >
               <span>📊 Export All Workouts (CSV)</span>
-              <span className="text-sm opacity-75">Chris + Denis</span>
+              <span className="text-sm opacity-90 font-semibold">Denis + Chris</span>
             </button>
 
             <button

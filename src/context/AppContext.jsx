@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import {
   getCurrentUser,
   setCurrentUser as saveCurrentUser,
@@ -9,6 +9,11 @@ import {
   getLastWorkoutForPlan,
   getLastExerciseData
 } from '../utils/storage';
+import {
+  initSyncFromUrlParams,
+  loadSyncConfig,
+  performCloudSync
+} from '../utils/cloudSync';
 
 const AppContext = createContext();
 
@@ -32,6 +37,19 @@ export const AppProvider = ({ children }) => {
     const userWorkouts = getUserWorkouts(targetUser);
     setWorkouts(userWorkouts);
   }, [currentUser]);
+
+  // Automatically sync/pull latest workouts from cloud on app startup (and check ?gdrive= magic link)
+  useEffect(() => {
+    initSyncFromUrlParams();
+    const config = loadSyncConfig();
+    if (config.enabled && (config.gdriveWebhookUrl || config.githubToken)) {
+      performCloudSync().then((res) => {
+        if (res.success) {
+          setWorkouts(getUserWorkouts(getCurrentUser()));
+        }
+      });
+    }
+  }, []);
 
   const switchUser = (userId) => {
     setCurrentUserState(userId);

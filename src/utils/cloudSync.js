@@ -24,6 +24,45 @@ const DEFAULT_SYNC_CONFIG = {
 };
 
 /**
+ * Check URL parameters (?gdrive=...) to auto-configure Cloud Sync on mobile devices with 1 link
+ */
+export const initSyncFromUrlParams = () => {
+  try {
+    if (typeof window === 'undefined' || !window.location?.search) return null;
+    const params = new URLSearchParams(window.location.search);
+    const gdriveUrl = params.get('gdrive');
+    if (gdriveUrl && gdriveUrl.startsWith('https://script.google.com/')) {
+      const updated = saveSyncConfig({
+        enabled: true,
+        autoSyncOnFinish: true,
+        provider: 'gdrive_webhook',
+        gdriveWebhookUrl: gdriveUrl.trim()
+      });
+      // Clean URL bar without reloading
+      const cleanUrl = window.location.origin + window.location.pathname;
+      window.history?.replaceState({}, document.title, cleanUrl);
+      return updated;
+    }
+  } catch {
+    // Ignore URL parsing errors
+  }
+  return null;
+};
+
+/**
+ * Build a shareable Magic Sync URL for smartphones / training partner
+ */
+export const buildMagicSyncUrl = () => {
+  const config = loadSyncConfig();
+  if (!config.gdriveWebhookUrl) return '';
+  const baseUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://de-py-scanner.github.io/dogcrap-workout-tracker/';
+  return `${baseUrl}?gdrive=${encodeURIComponent(config.gdriveWebhookUrl.trim())}`;
+};
+
+/**
  * Load Cloud Sync configuration from LocalStorage
  */
 export const loadSyncConfig = () => {

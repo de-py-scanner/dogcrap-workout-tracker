@@ -1,7 +1,27 @@
+import { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { loadSyncConfig, performCloudSync } from '../utils/cloudSync';
 
 const Header = () => {
-  const { currentUser, switchUser, setView, view } = useApp();
+  const { currentUser, switchUser, setView, view, refreshWorkouts } = useApp();
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const handleQuickSync = async () => {
+    const config = loadSyncConfig();
+    if (!config.gdriveWebhookUrl && !config.githubToken && config.provider !== 'local_auto_backup') {
+      setView('settings');
+      return;
+    }
+    setIsSyncing(true);
+    const res = await performCloudSync();
+    setIsSyncing(false);
+    if (res.success) {
+      refreshWorkouts();
+      alert(`✅ Synced (${res.totalWorkouts} workouts, ${res.mergedCount} new loaded)!`);
+    } else {
+      alert(`❌ Sync error: ${res.error}`);
+    }
+  };
 
   return (
     <header className="bg-gradient-to-r from-blue-600 to-blue-800 dark:from-blue-800 dark:to-gray-900 text-white shadow-lg transition-colors duration-200">
@@ -16,8 +36,18 @@ const Header = () => {
             </div>
           </div>
 
-          {/* User Selection */}
-          <div className="flex items-center gap-4">
+          {/* User Selection & Quick Sync */}
+          <div className="flex items-center gap-3 flex-wrap">
+            <button
+              type="button"
+              onClick={handleQuickSync}
+              disabled={isSyncing}
+              title="Sync workouts with Cloud (Google Drive / GitHub)"
+              className="px-3 py-2 rounded-md text-sm font-semibold bg-white/15 hover:bg-white/25 text-white transition flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <span>{isSyncing ? '🔄' : '☁️'}</span>
+              <span>{isSyncing ? 'Syncing...' : 'Sync'}</span>
+            </button>
             <span className="text-sm font-medium">Training as:</span>
             <div className="flex gap-2 bg-white/10 rounded-lg p-1">
               <button
@@ -45,10 +75,10 @@ const Header = () => {
         </div>
 
         {/* Navigation */}
-        <nav className="mt-4 flex gap-2 border-t border-blue-500 pt-3">
+        <nav className="mt-4 flex flex-wrap gap-1.5 md:gap-2 border-t border-blue-500 pt-3">
           <button
             onClick={() => setView('dashboard')}
-            className={`px-4 py-2 rounded-md font-medium transition-all ${
+            className={`px-3 py-1.5 text-sm md:px-4 md:py-2 md:text-base rounded-md font-medium transition-all ${
               view === 'dashboard'
                 ? 'bg-white text-blue-700'
                 : 'text-white hover:bg-white/20'
@@ -58,7 +88,7 @@ const Header = () => {
           </button>
           <button
             onClick={() => setView('new-workout')}
-            className={`px-4 py-2 rounded-md font-medium transition-all ${
+            className={`px-3 py-1.5 text-sm md:px-4 md:py-2 md:text-base rounded-md font-medium transition-all ${
               view === 'new-workout'
                 ? 'bg-white text-blue-700'
                 : 'text-white hover:bg-white/20'
@@ -68,7 +98,7 @@ const Header = () => {
           </button>
           <button
             onClick={() => setView('history')}
-            className={`px-4 py-2 rounded-md font-medium transition-all ${
+            className={`px-3 py-1.5 text-sm md:px-4 md:py-2 md:text-base rounded-md font-medium transition-all ${
               view === 'history'
                 ? 'bg-white text-blue-700'
                 : 'text-white hover:bg-white/20'
@@ -78,7 +108,7 @@ const Header = () => {
           </button>
           <button
             onClick={() => setView('analytics')}
-            className={`px-4 py-2 rounded-md font-medium transition-all ${
+            className={`px-3 py-1.5 text-sm md:px-4 md:py-2 md:text-base rounded-md font-medium transition-all ${
               view === 'analytics'
                 ? 'bg-white text-blue-700'
                 : 'text-white hover:bg-white/20'
@@ -88,7 +118,7 @@ const Header = () => {
           </button>
           <button
             onClick={() => setView('competition')}
-            className={`px-4 py-2 rounded-md font-medium transition-all ${
+            className={`px-3 py-1.5 text-sm md:px-4 md:py-2 md:text-base rounded-md font-medium transition-all ${
               view === 'competition'
                 ? 'bg-white text-blue-700'
                 : 'text-white hover:bg-white/20'
@@ -98,7 +128,7 @@ const Header = () => {
           </button>
           <button
             onClick={() => setView('templates')}
-            className={`px-4 py-2 rounded-md font-medium transition-all ${
+            className={`px-3 py-1.5 text-sm md:px-4 md:py-2 md:text-base rounded-md font-medium transition-all ${
               view === 'templates'
                 ? 'bg-white text-blue-700'
                 : 'text-white hover:bg-white/20'
@@ -108,7 +138,7 @@ const Header = () => {
           </button>
           <button
             onClick={() => setView('settings')}
-            className={`px-4 py-2 rounded-md font-medium transition-all ${
+            className={`px-3 py-1.5 text-sm md:px-4 md:py-2 md:text-base rounded-md font-medium transition-all ${
               view === 'settings'
                 ? 'bg-white text-blue-700'
                 : 'text-white hover:bg-white/20'
