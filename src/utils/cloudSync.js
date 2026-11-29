@@ -12,11 +12,14 @@ import { getCustomTemplates } from './workoutTemplates';
 
 const SYNC_CONFIG_KEY = 'dogcrap_cloud_sync_config';
 
+export const DEFAULT_GDRIVE_WEBHOOK_URL =
+  'https://script.google.com/macros/s/AKfycbz___BuxUG9PLz3CQxO_NS8SVP028P-UEL_bLm4rnCN_tSrpW5gGhflBq8SdN3NezmKAA/exec';
+
 const DEFAULT_SYNC_CONFIG = {
-  enabled: false,
+  enabled: true,
   autoSyncOnFinish: true,
   provider: 'gdrive_webhook', // 'gdrive_webhook' | 'github_gist' | 'local_auto_backup'
-  gdriveWebhookUrl: '',
+  gdriveWebhookUrl: DEFAULT_GDRIVE_WEBHOOK_URL,
   githubToken: '',
   githubGistId: '',
   lastSyncedAt: null,
@@ -69,7 +72,12 @@ export const loadSyncConfig = () => {
   try {
     const raw = localStorage.getItem(SYNC_CONFIG_KEY);
     if (!raw) return { ...DEFAULT_SYNC_CONFIG };
-    return { ...DEFAULT_SYNC_CONFIG, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    return {
+      ...DEFAULT_SYNC_CONFIG,
+      ...parsed,
+      gdriveWebhookUrl: parsed.gdriveWebhookUrl?.trim() || DEFAULT_GDRIVE_WEBHOOK_URL
+    };
   } catch {
     return { ...DEFAULT_SYNC_CONFIG };
   }
