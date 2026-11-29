@@ -4,6 +4,7 @@ import { getWorkoutStats, formatDate, calculateTotalReps } from '../utils/calcul
 
 const WorkoutDetail = ({ workout, onBack }) => {
   const {
+    users,
     workouts,
     removeWorkout,
     updateSetInExercise,
@@ -11,7 +12,8 @@ const WorkoutDetail = ({ workout, onBack }) => {
     deleteSetFromExercise,
     deleteExerciseFromWorkout,
     setActiveWorkout,
-    setView
+    setView,
+    reassignWorkoutUser
   } = useApp();
 
   // Always use latest workout state from context so edits reflect immediately
@@ -112,7 +114,24 @@ const WorkoutDetail = ({ workout, onBack }) => {
                 <h2 className="text-3xl font-bold text-gray-800 dark:text-white">
                   Plan {liveWorkout.plan} Workout
                 </h2>
-                <p className="text-gray-600 dark:text-gray-400">{formatDate(liveWorkout.date)}</p>
+                <div className="flex items-center gap-3 flex-wrap mt-1">
+                  <p className="text-gray-600 dark:text-gray-400">{formatDate(liveWorkout.date)}</p>
+                  <div className="flex items-center gap-1.5 text-sm">
+                    <span className="text-gray-500 dark:text-gray-400">Athlete:</span>
+                    <select
+                      aria-label="Workout Athlete"
+                      value={liveWorkout.user_id}
+                      onChange={(e) => reassignWorkoutUser(liveWorkout.id, e.target.value)}
+                      className="px-2.5 py-1 border border-gray-300 dark:border-gray-600 rounded-md font-semibold text-gray-800 dark:text-white bg-gray-50 dark:bg-gray-700"
+                    >
+                      {Object.values(users || {}).map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

@@ -3,8 +3,30 @@ import { useApp } from '../context/AppContext';
 import { loadSyncConfig, performCloudSync } from '../utils/cloudSync';
 
 const Header = () => {
-  const { currentUser, switchUser, setView, view, refreshWorkouts } = useApp();
+  const { users, currentUser, switchUser, addNewUser, removeUser, setView, view, refreshWorkouts } = useApp();
   const [isSyncing, setIsSyncing] = useState(false);
+
+  const handleAddUserClick = () => {
+    const name = window.prompt('Enter name for the new user profile (e.g., Dana):');
+    if (name && name.trim()) {
+      const created = addNewUser(name.trim());
+      if (created) {
+        alert(`✅ Profile "${created.name}" created and selected!`);
+      }
+    }
+  };
+
+  const handleDeleteUserClick = (e, userObj) => {
+    e.stopPropagation();
+    const userCount = Object.keys(users || {}).length;
+    if (userCount <= 1) {
+      alert('Cannot delete the last remaining athlete profile.');
+      return;
+    }
+    if (window.confirm(`Delete athlete profile "${userObj.name}"?`)) {
+      removeUser(userObj.id, false);
+    }
+  };
 
   const handleQuickSync = async () => {
     const config = loadSyncConfig();
@@ -49,26 +71,44 @@ const Header = () => {
               <span>{isSyncing ? 'Syncing...' : 'Sync'}</span>
             </button>
             <span className="text-sm font-medium">Training as:</span>
-            <div className="flex gap-2 bg-white/10 rounded-lg p-1">
+            <div className="flex flex-wrap gap-1.5 bg-white/10 rounded-lg p-1">
+              {Object.values(users || {}).map((u) => (
+                <div
+                  key={u.id}
+                  className={`flex items-center rounded-md text-sm font-medium transition-all ${
+                    currentUser === u.id
+                      ? 'bg-white text-blue-700 shadow-md'
+                      : 'text-white hover:bg-white/20'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => switchUser(u.id)}
+                    className="px-3 py-1.5"
+                  >
+                    {u.name}
+                  </button>
+                  {Object.keys(users || {}).length > 1 && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleDeleteUserClick(e, u)}
+                      title={`Remove ${u.name}`}
+                      className={`pr-2 pl-0.5 py-1.5 text-xs font-bold hover:text-red-500 ${
+                        currentUser === u.id ? 'text-gray-400' : 'text-blue-200'
+                      }`}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              ))}
               <button
-                onClick={() => switchUser('chris')}
-                className={`px-4 py-2 rounded-md font-medium transition-all ${
-                  currentUser === 'chris'
-                    ? 'bg-white text-blue-700 shadow-md'
-                    : 'text-white hover:bg-white/20'
-                }`}
+                type="button"
+                onClick={handleAddUserClick}
+                title="Add new user profile (e.g. Dana)"
+                className="px-2.5 py-1.5 rounded-md text-sm font-bold bg-green-500/80 hover:bg-green-500 text-white transition-all"
               >
-                Chris
-              </button>
-              <button
-                onClick={() => switchUser('denis')}
-                className={`px-4 py-2 rounded-md font-medium transition-all ${
-                  currentUser === 'denis'
-                    ? 'bg-white text-blue-700 shadow-md'
-                    : 'text-white hover:bg-white/20'
-                }`}
-              >
-                Denis
+                + User
               </button>
             </div>
           </div>

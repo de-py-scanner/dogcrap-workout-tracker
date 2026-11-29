@@ -50,6 +50,79 @@ export const saveData = (data) => {
 };
 
 /**
+ * Get all registered users
+ */
+export const getUsers = () => {
+  const data = loadData();
+  const deleted = new Set(data.deletedUsers || []);
+  const defaultUsers = {};
+  if (!deleted.has('chris')) {
+    defaultUsers.chris = { id: 'chris', name: 'Chris' };
+  }
+  if (!deleted.has('denis')) {
+    defaultUsers.denis = { id: 'denis', name: 'Denis' };
+  }
+  const customUsers = { ...(data.users || {}) };
+  deleted.forEach((id) => delete customUsers[id]);
+  const combined = { ...defaultUsers, ...customUsers };
+  // Ensure at least one user always exists
+  if (Object.keys(combined).length === 0) {
+    return { chris: { id: 'chris', name: 'Chris' } };
+  }
+  return combined;
+};
+
+/**
+ * Add a new user profile (e.g., "Dana")
+ */
+export const addUserProfile = (displayName) => {
+  const cleanName = (displayName || '').trim();
+  if (!cleanName) return null;
+
+  const userId = cleanName.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  if (!userId) return null;
+
+  const data = loadData();
+  const users = getUsers();
+  users[userId] = { id: userId, name: cleanName };
+  data.users = users;
+  data.deletedUsers = (data.deletedUsers || []).filter((id) => id !== userId);
+  data.currentUser = userId;
+  saveData(data);
+  return users[userId];
+};
+
+/**
+ * Delete a user profile (and optionally their workouts)
+ */
+export const deleteUserProfile = (userId, deleteWorkoutsToo = false) => {
+  const users = getUsers();
+  const userIds = Object.keys(users);
+  if (userIds.length <= 1 || !users[userId]) {
+    return false;
+  }
+
+  const data = loadData();
+  delete users[userId];
+  data.users = users;
+  const deletedSet = new Set(data.deletedUsers || []);
+  deletedSet.add(userId);
+  data.deletedUsers = Array.from(deletedSet);
+
+  if (deleteWorkoutsToo) {
+    data.workouts = (data.workouts || []).filter((w) => w.user_id !== userId);
+  }
+
+  const remainingIds = Object.keys(users);
+  if (data.currentUser === userId) {
+    data.currentUser = remainingIds[0];
+  }
+
+  saveData(data);
+  return true;
+};
+
+/**
  * Get current user
  */
 export const getCurrentUser = () => {

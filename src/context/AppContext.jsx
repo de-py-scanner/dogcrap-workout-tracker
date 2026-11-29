@@ -1,5 +1,8 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import {
+  getUsers,
+  addUserProfile,
+  deleteUserProfile,
   getCurrentUser,
   setCurrentUser as saveCurrentUser,
   getUserWorkouts,
@@ -27,6 +30,7 @@ export const useApp = () => {
 };
 
 export const AppProvider = ({ children }) => {
+  const [users, setUsers] = useState(() => getUsers());
   const [currentUser, setCurrentUserState] = useState(() => getCurrentUser());
   const [workouts, setWorkouts] = useState(() => getUserWorkouts(getCurrentUser()));
   const [activeWorkout, setActiveWorkout] = useState(null);
@@ -34,10 +38,50 @@ export const AppProvider = ({ children }) => {
 
   const refreshWorkouts = useCallback((userOverride) => {
     const targetUser = userOverride || getCurrentUser();
+    setUsers(getUsers());
     setCurrentUserState(targetUser);
     const userWorkouts = getUserWorkouts(targetUser);
     setWorkouts(userWorkouts);
   }, []);
+
+  const addNewUser = (displayName) => {
+    const created = addUserProfile(displayName);
+    if (created) {
+      setUsers(getUsers());
+      setCurrentUserState(created.id);
+      setWorkouts(getUserWorkouts(created.id));
+      setActiveWorkout(null);
+      setView('dashboard');
+    }
+    return created;
+  };
+
+  const removeUser = (userId, deleteWorkoutsToo = false) => {
+    const success = deleteUserProfile(userId, deleteWorkoutsToo);
+    if (success) {
+      const nextUser = getCurrentUser();
+      setUsers(getUsers());
+      setCurrentUserState(nextUser);
+      setWorkouts(getUserWorkouts(nextUser));
+      if (activeWorkout?.user_id === userId) {
+        setActiveWorkout(null);
+      }
+    }
+    return success;
+  };
+
+  const reassignWorkoutUser = (workoutId, newUserId) => {
+    const updated = updateWorkout(workoutId, { user_id: newUserId });
+    if (updated) {
+      saveCurrentUser(newUserId);
+      setCurrentUserState(newUserId);
+      setWorkouts(getUserWorkouts(newUserId));
+      if (activeWorkout?.id === workoutId) {
+        setActiveWorkout((prev) => ({ ...prev, ...updated, isResumed: prev?.isResumed }));
+      }
+    }
+    return updated;
+  };
 
   // Automatically sync/pull latest workouts from cloud on app startup (and check ?gdrive= magic link)
   useEffect(() => {
@@ -179,6 +223,7 @@ export const AppProvider = ({ children }) => {
 
   const value = {
     // State
+    users,
     currentUser,
     workouts,
     activeWorkout,
@@ -186,6 +231,9 @@ export const AppProvider = ({ children }) => {
 
     // Actions
     switchUser,
+    addNewUser,
+    removeUser,
+    reassignWorkoutUser,
     setView,
     createWorkout,
     saveWorkout,

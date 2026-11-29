@@ -8,6 +8,7 @@ import RestPauseTimer from './RestPauseTimer';
 
 const WorkoutSession = () => {
   const {
+    users,
     activeWorkout,
     setActiveWorkout,
     setView,
@@ -17,7 +18,8 @@ const WorkoutSession = () => {
     deleteSetFromExercise,
     deleteExerciseFromWorkout,
     getLastExercise,
-    refreshWorkouts
+    refreshWorkouts,
+    reassignWorkoutUser
   } = useApp();
 
   const [currentExercise, setCurrentExercise] = useState({
@@ -277,7 +279,26 @@ const WorkoutSession = () => {
             <h2 className="text-2xl font-bold mb-1">
               Plan {activeWorkout.plan} - {new Date(activeWorkout.date).toLocaleDateString('de-DE')}
             </h2>
-            <p className="text-blue-100">Rest-Pause Training Session</p>
+            <div className="flex items-center gap-3 flex-wrap mt-1">
+              <p className="text-blue-100">Rest-Pause Training Session</p>
+              <div className="flex items-center gap-2 bg-white/15 px-3 py-1 rounded-lg">
+                <label htmlFor="session-athlete-select" className="text-xs font-semibold text-blue-100">
+                  Athlete:
+                </label>
+                <select
+                  id="session-athlete-select"
+                  value={activeWorkout.user_id}
+                  onChange={(e) => reassignWorkoutUser(activeWorkout.id, e.target.value)}
+                  className="bg-blue-800 text-white text-sm font-semibold rounded px-2 py-0.5 border border-blue-400 focus:outline-none focus:ring-2 focus:ring-white"
+                >
+                  {Object.values(users || {}).map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
           </div>
           <div className="flex gap-6">
             <div className="text-center">

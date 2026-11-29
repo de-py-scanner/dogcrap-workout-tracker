@@ -29,6 +29,9 @@ import {
   getDCRecommendations
 } from './calculations';
 import {
+  getUsers,
+  addUserProfile,
+  deleteUserProfile,
   addWorkout,
   getUserWorkouts,
   getLastWorkoutForPlan,
@@ -314,5 +317,18 @@ describe('Storage & CSV Import Utility', () => {
 
     const fullPayload = buildSyncPayload();
     expect(fullPayload.data.workouts).toHaveLength(2);
+  });
+
+  it('adds and deletes dynamic athlete profiles (e.g. Dana)', () => {
+    const initial = getUsers();
+    expect(Object.keys(initial)).toEqual(['chris', 'denis']);
+
+    const dana = addUserProfile('Dana');
+    expect(dana).toEqual({ id: 'dana', name: 'Dana' });
+    expect(Object.keys(getUsers())).toContain('dana');
+
+    const removed = deleteUserProfile('dana');
+    expect(removed).toBe(true);
+    expect(Object.keys(getUsers())).not.toContain('dana');
   });
 });

@@ -3,8 +3,10 @@ import { getWorkoutStats, formatDate } from '../utils/calculations';
 import { getUserWorkouts } from '../utils/storage';
 
 const Dashboard = () => {
-  const { workouts, setView, setActiveWorkout, currentUser, switchUser } = useApp();
+  const { users, workouts, setView, setActiveWorkout, currentUser, switchUser } = useApp();
+  const currentUserName = users?.[currentUser]?.name || (currentUser === 'chris' ? 'Chris' : 'Denis');
   const otherUser = currentUser === 'chris' ? 'denis' : 'chris';
+  const otherUserName = users?.[otherUser]?.name || (otherUser === 'chris' ? 'Chris' : 'Denis');
   const otherUserWorkouts = getUserWorkouts(otherUser);
 
   const recentWorkouts = [...workouts]
@@ -28,7 +30,7 @@ const Dashboard = () => {
     <div className="container mx-auto px-4 py-6">
       <div className="mb-6">
         <h2 className="text-3xl font-bold text-gray-800 dark:text-white mb-2">
-          Welcome back, {currentUser === 'chris' ? 'Chris' : 'Denis'}!
+          Welcome back, {currentUserName}!
         </h2>
         <p className="text-gray-600 dark:text-gray-400">Track your Dog Crap training progress</p>
       </div>
@@ -37,8 +39,8 @@ const Dashboard = () => {
       {workouts.length === 0 && otherUserWorkouts.length > 0 && (
         <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-900/30 border-2 border-amber-400 dark:border-amber-600 rounded-lg flex items-center justify-between flex-wrap gap-3">
           <div className="text-sm text-amber-900 dark:text-amber-200">
-            💡 You are currently viewing <strong>{currentUser === 'chris' ? 'Chris' : 'Denis'}</strong> (0 workouts),
-            but <strong>{otherUser === 'chris' ? 'Chris' : 'Denis'}</strong> has{' '}
+            💡 You are currently viewing <strong>{currentUserName}</strong> (0 workouts),
+            but <strong>{otherUserName}</strong> has{' '}
             <strong>{otherUserWorkouts.length} saved workout{otherUserWorkouts.length === 1 ? '' : 's'}</strong>!
           </div>
           <button
@@ -46,7 +48,7 @@ const Dashboard = () => {
             onClick={() => switchUser(otherUser)}
             className="px-4 py-2 bg-amber-600 text-white rounded-lg text-sm font-semibold hover:bg-amber-700 transition"
           >
-            Switch to {otherUser === 'chris' ? 'Chris' : 'Denis'} →
+            Switch to {otherUserName} →
           </button>
         </div>
       )}

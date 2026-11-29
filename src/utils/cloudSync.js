@@ -169,8 +169,21 @@ export const mergeRemotePayload = (remotePayload) => {
     nextCurrentUser = remotePayload.data.currentUser || mergedWorkouts[0].user_id || nextCurrentUser;
   }
 
+  const mergedDeletedUsers = Array.from(
+    new Set([...(localData.deletedUsers || []), ...(remotePayload.data.deletedUsers || [])])
+  );
+  const mergedUsers = {
+    chris: { id: 'chris', name: 'Chris' },
+    denis: { id: 'denis', name: 'Denis' },
+    ...(remotePayload.data.users || {}),
+    ...(localData.users || {})
+  };
+  mergedDeletedUsers.forEach((id) => delete mergedUsers[id]);
+
   saveData({
     ...localData,
+    users: mergedUsers,
+    deletedUsers: mergedDeletedUsers,
     currentUser: nextCurrentUser,
     workouts: mergedWorkouts
   });
