@@ -2,14 +2,14 @@
   "name": "Dog Crap Workout Tracker",
   "short_name": "DC Tracker",
   "description": "High-Intensity Rest-Pause (Dog Crap) Training Logger & Progression Analytics for Chris & Denis",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#111827",
   "theme_color": "#2563eb",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/vite.svg",
+      "src": "./vite.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
