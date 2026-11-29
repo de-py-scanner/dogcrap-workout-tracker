@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { getMusclesForPlan, getExercisesForMuscleWithCustom, addCustomExercise } from '../utils/exercises';
 import { calculateTotalReps, getWorkoutStats, getExerciseEstimated1RM } from '../utils/calculations';
 import { getTemplate } from '../utils/workoutTemplates';
+import { loadSyncConfig, performCloudSync } from '../utils/cloudSync';
 import RestPauseTimer from './RestPauseTimer';
 
 const WorkoutSession = () => {
@@ -15,7 +16,8 @@ const WorkoutSession = () => {
     updateSetInExercise,
     deleteSetFromExercise,
     deleteExerciseFromWorkout,
-    getLastExercise
+    getLastExercise,
+    refreshWorkouts
   } = useApp();
 
   const [currentExercise, setCurrentExercise] = useState({
@@ -40,6 +42,8 @@ const WorkoutSession = () => {
 
   // Rest-Pause timer trigger counter
   const [timerTrigger, setTimerTrigger] = useState(0);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const syncConfig = loadSyncConfig();
 
   const [showAddExerciseModal, setShowAddExerciseModal] = useState(false);
   const [newExerciseName, setNewExerciseName] = useState('');
@@ -211,10 +215,24 @@ const WorkoutSession = () => {
     setTimerTrigger((prev) => prev + 1);
   };
 
-  const handleFinishWorkout = () => {
+  const handleFinishWorkout = async (forceSync = false) => {
     if (activeWorkout.exercises?.length === 0) {
       const confirm = window.confirm('No exercises added. Finish anyway?');
       if (!confirm) return;
+    }
+
+    if (forceSync || (syncConfig.enabled && syncConfig.autoSyncOnFinish)) {
+      setIsSyncing(true);
+      const syncResult = await performCloudSync();
+      setIsSyncing(false);
+
+      if (syncResult.success) {
+        refreshWorkouts();
+      } else {
+        alert(
+          `Workout saved locally, but Cloud Sync reported:\n${syncResult.error}\n\nYou can configure or retry Cloud Sync in Settings.`
+        );
+      }
     }
 
     setActiveWorkout(null);
@@ -839,13 +857,28 @@ const WorkoutSession = () => {
           )}
 
           {/* Finish Workout Button */}
-          <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+          <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700 space-y-2">
             <button
-              onClick={handleFinishWorkout}
-              className="w-full bg-gradient-to-r from-green-600 to-green-700 text-white py-3 rounded-lg font-semibold hover:shadow-lg transition"
+              onClick={() => handleFinishWorkout(false)}
+              disabled={isSyncing}
+              className="w-full bg-gradient-to-r from-green-600 to-green-700 text-white py-3 rounded-lg font-semibold hover:shadow-lg transition disabled:opacity-60"
             >
-              ✓ Finish Workout
+              {isSyncing
+                ? '☁️ Syncing Workout...'
+                : syncConfig.enabled && syncConfig.autoSyncOnFinish
+                ? '✓ Finish & Auto-Sync Workout'
+                : '✓ Finish Workout'}
             </button>
+            {!(syncConfig.enabled && syncConfig.autoSyncOnFinish) && (
+              <button
+                type="button"
+                onClick={() => handleFinishWorkout(true)}
+                disabled={isSyncing}
+                className="w-full bg-blue-600 text-white py-2.5 rounded-lg text-sm font-medium hover:bg-blue-700 transition disabled:opacity-60"
+              >
+                ☁️ Finish & Sync to Google Drive / Backup
+              </button>
+            )}
           </div>
         </div>
       </div>

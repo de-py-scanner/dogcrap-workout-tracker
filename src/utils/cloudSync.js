@@ -1,0 +1,382 @@
+/**
+ * Cloud Sync & Auto-Backup Utility for Dog Crap Workout Tracker
+ * Supports:
+ * 1. Google Drive 2-Way Auto-Sync (via user's Google Apps Script Web App URL)
+ * 2. GitHub Gist 2-Way Auto-Sync (via GitHub Personal Access Token & Gist ID)
+ * 3. Device Auto-Backup / Web Share API (for Android Google Drive app) on Workout Finish
+ */
+
+import { loadData, saveData } from './storage';
+import { getCustomExercises, saveCustomExercises } from './exerciseRegistry';
+import { getCustomTemplates } from './workoutTemplates';
+
+const SYNC_CONFIG_KEY = 'dogcrap_cloud_sync_config';
+
+const DEFAULT_SYNC_CONFIG = {
+  enabled: false,
+  autoSyncOnFinish: true,
+  provider: 'gdrive_webhook', // 'gdrive_webhook' | 'github_gist' | 'local_auto_backup'
+  gdriveWebhookUrl: '',
+  githubToken: '',
+  githubGistId: '',
+  lastSyncedAt: null,
+  lastSyncStatus: null
+};
+
+/**
+ * Load Cloud Sync configuration from LocalStorage
+ */
+export const loadSyncConfig = () => {
+  try {
+    const raw = localStorage.getItem(SYNC_CONFIG_KEY);
+    if (!raw) return { ...DEFAULT_SYNC_CONFIG };
+    return { ...DEFAULT_SYNC_CONFIG, ...JSON.parse(raw) };
+  } catch {
+    return { ...DEFAULT_SYNC_CONFIG };
+  }
+};
+
+/**
+ * Save Cloud Sync configuration to LocalStorage
+ */
+export const saveSyncConfig = (updates) => {
+  const current = loadSyncConfig();
+  const next = { ...current, ...updates };
+  localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(next));
+  return next;
+};
+
+/**
+ * Build full sync payload (workouts + custom exercises + custom templates)
+ */
+export const buildSyncPayload = () => {
+  const appData = loadData();
+  return {
+    version: '1.2.0',
+    updatedAt: new Date().toISOString(),
+    data: appData,
+    customExercises: getCustomExercises(),
+    customTemplates: getCustomTemplates()
+  };
+};
+
+/**
+ * Smart-merge remote payload with local data without losing workouts from either Chris or Denis
+ */
+export const mergeRemotePayload = (remotePayload) => {
+  if (!remotePayload || !remotePayload.data || !Array.isArray(remotePayload.data.workouts)) {
+    return { mergedCount: 0, totalCount: loadData().workouts.length };
+  }
+
+  const localData = loadData();
+  const localWorkouts = localData.workouts || [];
+  const remoteWorkouts = remotePayload.data.workouts || [];
+
+  // Map workouts by id, or by composite key (user_id + date + plan) if IDs differ
+  const workoutMap = new Map();
+
+  localWorkouts.forEach((w) => {
+    const key = w.id || `${w.user_id}|${w.date}|${w.plan}`;
+    workoutMap.set(key, w);
+  });
+
+  let mergedCount = 0;
+
+  remoteWorkouts.forEach((rw) => {
+    const idKey = rw.id;
+    const compositeExists = Array.from(workoutMap.values()).some(
+      (lw) =>
+        lw.id === rw.id ||
+        (lw.user_id === rw.user_id &&
+          lw.date === rw.date &&
+          lw.plan === rw.plan &&
+          (lw.exercises?.length || 0) >= (rw.exercises?.length || 0))
+    );
+
+    if (!compositeExists) {
+      workoutMap.set(idKey || `${rw.user_id}|${rw.date}|${rw.plan}`, rw);
+      mergedCount++;
+    } else if (idKey && workoutMap.has(idKey)) {
+      // Keep the version with more exercises/sets
+      const existing = workoutMap.get(idKey);
+      const existingSetsCount =
+        existing.exercises?.reduce((s, e) => s + (e.sets?.length || 0), 0) || 0;
+      const remoteSetsCount =
+        rw.exercises?.reduce((s, e) => s + (e.sets?.length || 0), 0) || 0;
+      if (remoteSetsCount > existingSetsCount) {
+        workoutMap.set(idKey, rw);
+        mergedCount++;
+      }
+    }
+  });
+
+  const mergedWorkouts = Array.from(workoutMap.values()).sort(
+    (a, b) => new Date(b.date) - new Date(a.date)
+  );
+
+  saveData({
+    ...localData,
+    workouts: mergedWorkouts
+  });
+
+  // Merge custom exercises if present
+  if (Array.isArray(remotePayload.customExercises) && remotePayload.customExercises.length > 0) {
+    const localCustom = getCustomExercises();
+    const combined = [...localCustom];
+    remotePayload.customExercises.forEach((rex) => {
+      const exists = combined.some(
+        (lex) =>
+          lex.muscle_group === rex.muscle_group &&
+          lex.exercise_name?.toLowerCase() === rex.exercise_name?.toLowerCase()
+      );
+      if (!exists) combined.push(rex);
+    });
+    saveCustomExercises(combined);
+  }
+
+  // Merge custom templates if present
+  if (remotePayload.customTemplates && typeof remotePayload.customTemplates === 'object') {
+    const localTemplates = getCustomTemplates();
+    const mergedTemplates = { ...remotePayload.customTemplates, ...localTemplates };
+    localStorage.setItem('dogcrap_custom_templates', JSON.stringify(mergedTemplates));
+  }
+
+  return {
+    mergedCount,
+    totalCount: mergedWorkouts.length
+  };
+};
+
+/**
+ * Sync with Google Drive via Google Apps Script Web App URL
+ */
+const syncWithGoogleDriveWebhook = async (config) => {
+  const url = config.gdriveWebhookUrl?.trim();
+  if (!url) {
+    throw new Error('Please enter your Google Drive Apps Script Web App URL in Settings.');
+  }
+
+  // 1. Try pulling remote backup first to smart-merge
+  let mergedCount = 0;
+  try {
+    const getRes = await fetch(url, { method: 'GET' });
+    if (getRes.ok) {
+      const remoteJson = await getRes.json();
+      if (remoteJson && remoteJson.data) {
+        const mergeResult = mergeRemotePayload(remoteJson);
+        mergedCount = mergeResult.mergedCount;
+      }
+    }
+  } catch {
+    // First sync or empty remote file — proceed to push
+  }
+
+  // 2. Push merged payload to Google Drive
+  const payload = buildSyncPayload();
+  const postRes = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  });
+
+  if (!postRes.ok) {
+    throw new Error(`Google Drive sync failed with status ${postRes.status}`);
+  }
+
+  return {
+    provider: 'Google Drive',
+    mergedCount,
+    totalWorkouts: payload.data.workouts.length
+  };
+};
+
+/**
+ * Sync with GitHub Gist (2-way pull + smart merge + push)
+ */
+const syncWithGitHubGist = async (config) => {
+  const token = config.githubToken?.trim();
+  if (!token) {
+    throw new Error('Please enter a GitHub Personal Access Token (with gist scope) in Settings.');
+  }
+
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json'
+  };
+
+  let gistId = config.githubGistId?.trim();
+  let mergedCount = 0;
+
+  // 1. If Gist ID exists, pull and merge first
+  if (gistId) {
+    const getRes = await fetch(`https://api.github.com/gists/${gistId}`, {
+      method: 'GET',
+      headers
+    });
+    if (getRes.ok) {
+      const gistData = await getRes.json();
+      const fileContent = gistData.files?.['dogcrap_cloud_sync.json']?.content;
+      if (fileContent) {
+        const remotePayload = JSON.parse(fileContent);
+        const mergeResult = mergeRemotePayload(remotePayload);
+        mergedCount = mergeResult.mergedCount;
+      }
+    }
+  }
+
+  // 2. Push latest merged payload to Gist (create if no gistId yet)
+  const payload = buildSyncPayload();
+  const body = JSON.stringify({
+    description: 'Dog Crap Workout Tracker - Cloud Sync Backup (Chris & Denis)',
+    public: false,
+    files: {
+      'dogcrap_cloud_sync.json': {
+        content: JSON.stringify(payload, null, 2)
+      }
+    }
+  });
+
+  const endpoint = gistId
+    ? `https://api.github.com/gists/${gistId}`
+    : 'https://api.github.com/gists';
+  const method = gistId ? 'PATCH' : 'POST';
+
+  const pushRes = await fetch(endpoint, { method, headers, body });
+  if (!pushRes.ok) {
+    throw new Error(`GitHub Gist sync failed (${pushRes.status}). Check your token permissions.`);
+  }
+
+  const savedGist = await pushRes.json();
+  if (!gistId && savedGist.id) {
+    saveSyncConfig({ githubGistId: savedGist.id });
+  }
+
+  return {
+    provider: 'GitHub Cloud Gist',
+    gistId: savedGist.id,
+    mergedCount,
+    totalWorkouts: payload.data.workouts.length
+  };
+};
+
+/**
+ * Trigger device/Android share or automatic JSON backup file download
+ */
+const triggerDeviceAutoBackup = async () => {
+  const payload = buildSyncPayload();
+  const jsonString = JSON.stringify(payload.data, null, 2);
+  const dateStr = new Date().toISOString().split('T')[0];
+  const fileName = `dogcrap_backup_${dateStr}.json`;
+
+  // On Android Chrome, navigator.canShare allows sharing the file directly to Google Drive app
+  if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare) {
+    try {
+      const file = new File([jsonString], fileName, { type: 'application/json' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          title: 'Dog Crap Workout Backup',
+          text: `Workout Backup (${dateStr})`,
+          files: [file]
+        });
+        return {
+          provider: 'Android / Device Share (Google Drive)',
+          mergedCount: 0,
+          totalWorkouts: payload.data.workouts.length
+        };
+      }
+    } catch {
+      // Fallback to direct download if share dialog was dismissed or unsupported
+    }
+  }
+
+  // Fallback: automatic download
+  const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8;' });
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  link.setAttribute('href', url);
+  link.setAttribute('download', fileName);
+  link.style.visibility = 'hidden';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  return {
+    provider: 'Auto-Backup Download',
+    mergedCount: 0,
+    totalWorkouts: payload.data.workouts.length
+  };
+};
+
+/**
+ * Execute Cloud Sync using the currently configured provider
+ */
+export const performCloudSync = async () => {
+  const config = loadSyncConfig();
+  try {
+    let result;
+    if (config.provider === 'gdrive_webhook') {
+      result = await syncWithGoogleDriveWebhook(config);
+    } else if (config.provider === 'github_gist') {
+      result = await syncWithGitHubGist(config);
+    } else {
+      result = await triggerDeviceAutoBackup();
+    }
+
+    const now = new Date().toISOString();
+    saveSyncConfig({
+      lastSyncedAt: now,
+      lastSyncStatus: `✅ Synced via ${result.provider} (${result.totalWorkouts} workouts)`
+    });
+
+    return {
+      success: true,
+      ...result,
+      syncedAt: now
+    };
+  } catch (error) {
+    const message = error.message || 'Cloud sync failed';
+    saveSyncConfig({
+      lastSyncStatus: `❌ ${message}`
+    });
+    return {
+      success: false,
+      error: message
+    };
+  }
+};
+
+/**
+ * Google Apps Script template that users can paste into script.google.com
+ * to turn their Google Drive into a free 1-click Cloud Sync server
+ */
+export const GOOGLE_APPS_SCRIPT_TEMPLATE = `// Dog Crap Workout Tracker - Google Drive Auto-Sync Script
+// 1. Go to https://script.google.com and click "New Project"
+// 2. Paste this code, click "Deploy" -> "New deployment"
+// 3. Select type: "Web app", Execute as: "Me", Who has access: "Anyone"
+// 4. Copy the Web App URL into Dog Crap Tracker -> Settings -> Cloud Sync
+
+const FILE_NAME = 'dogcrap_cloud_sync.json';
+
+function doGet() {
+  const files = DriveApp.getFilesByName(FILE_NAME);
+  if (!files.hasNext()) {
+    return ContentService.createTextOutput(JSON.stringify({ data: { workouts: [] } }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  const content = files.next().getBlob().getDataAsString();
+  return ContentService.createTextOutput(content)
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const content = e.postData.contents;
+  const files = DriveApp.getFilesByName(FILE_NAME);
+  if (files.hasNext()) {
+    files.next().setContent(content);
+  } else {
+    DriveApp.createFile(FILE_NAME, content, MimeType.PLAIN_TEXT);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok', updatedAt: new Date().toISOString() }))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;

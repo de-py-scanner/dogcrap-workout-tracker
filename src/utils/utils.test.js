@@ -36,6 +36,12 @@ import {
   parseCSV,
   importFromCSV
 } from './storage';
+import {
+  loadSyncConfig,
+  saveSyncConfig,
+  buildSyncPayload,
+  mergeRemotePayload
+} from './cloudSync';
 
 describe('Unified Exercise Registry & Legacy Compatibility', () => {
   beforeEach(() => {
@@ -271,5 +277,42 @@ describe('Storage & CSV Import Utility', () => {
     expect(secondImport.success).toBe(true);
     expect(secondImport.imported).toBe(0);
     expect(secondImport.skipped).toBe(1);
+  });
+
+  it('smart-merges remote Cloud Sync payloads for Chris & Denis without data loss', () => {
+    saveSyncConfig({ enabled: true, provider: 'gdrive_webhook' });
+    expect(loadSyncConfig().enabled).toBe(true);
+
+    // Local workout for Chris
+    addWorkout({
+      id: 'chris-w1',
+      user_id: 'chris',
+      date: '2026-11-28',
+      plan: 'A',
+      exercises: []
+    });
+
+    // Remote payload with a workout for Denis
+    const remotePayload = {
+      version: '1.2.0',
+      data: {
+        workouts: [
+          {
+            id: 'denis-w1',
+            user_id: 'denis',
+            date: '2026-11-29',
+            plan: 'B',
+            exercises: []
+          }
+        ]
+      }
+    };
+
+    const mergeRes = mergeRemotePayload(remotePayload);
+    expect(mergeRes.mergedCount).toBe(1);
+    expect(mergeRes.totalCount).toBe(2);
+
+    const fullPayload = buildSyncPayload();
+    expect(fullPayload.data.workouts).toHaveLength(2);
   });
 });

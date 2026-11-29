@@ -11,15 +11,55 @@ import {
   isStorageNearLimit
 } from '../utils/storage';
 import { seedDatabase, getSeedDataStats } from '../utils/seedData';
+import {
+  loadSyncConfig,
+  saveSyncConfig,
+  performCloudSync,
+  GOOGLE_APPS_SCRIPT_TEMPLATE
+} from '../utils/cloudSync';
 
 const Settings = () => {
-  const { currentUser } = useApp();
+  const { currentUser, refreshWorkouts } = useApp();
   const { isDarkMode, toggleTheme } = useTheme();
   const [importStatus, setImportStatus] = useState('');
   const [seedStatus, setSeedStatus] = useState('');
   const [csvImportStatus, setCsvImportStatus] = useState('');
   const [csvPreview, setCsvPreview] = useState(null);
   const [csvStrategy, setCsvStrategy] = useState('smart');
+
+  const [syncConfig, setSyncConfig] = useState(() => loadSyncConfig());
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [showGDriveGuide, setShowGDriveGuide] = useState(false);
+
+  const handleUpdateSyncConfig = (updates) => {
+    const updated = saveSyncConfig(updates);
+    setSyncConfig(updated);
+  };
+
+  const handleSyncNow = async () => {
+    setIsSyncing(true);
+    const result = await performCloudSync();
+    setSyncConfig(loadSyncConfig());
+    setIsSyncing(false);
+
+    if (result.success) {
+      refreshWorkouts();
+      alert(
+        `✅ Cloud Sync successful (${result.provider})!\n\n` +
+          `Total synced workouts: ${result.totalWorkouts}\n` +
+          `New workouts merged from cloud: ${result.mergedCount}`
+      );
+    } else {
+      alert(`❌ Cloud Sync error:\n${result.error}`);
+    }
+  };
+
+  const handleCopyGDriveScript = () => {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(GOOGLE_APPS_SCRIPT_TEMPLATE);
+      alert('✅ Google Drive Apps Script copied to clipboard!');
+    }
+  };
 
   const storageSize = getStorageSize();
   const nearLimit = isStorageNearLimit();
@@ -167,6 +207,191 @@ const Settings = () => {
       <h2 className="text-3xl font-bold text-gray-800 dark:text-white mb-6">Settings & Data Management</h2>
 
       <div className="space-y-6">
+        {/* 1-Click Cloud Sync & Auto-Backup on Workout Finish */}
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 border-2 border-blue-500 transition-colors duration-200">
+          <div className="flex items-start justify-between flex-wrap gap-3 mb-4">
+            <div>
+              <h3 className="text-xl font-bold text-gray-800 dark:text-white">
+                ☁️ 1-Click Cloud Sync & Auto-Backup
+              </h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                Automatically synchronize your workouts to Google Drive or GitHub Cloud as soon as you click &ldquo;✓ Finish Workout&rdquo;
+              </p>
+            </div>
+            <label className="flex items-center gap-2 cursor-pointer bg-blue-50 dark:bg-blue-900/30 px-3 py-1.5 rounded-lg border border-blue-200 dark:border-blue-700">
+              <input
+                type="checkbox"
+                checked={syncConfig.enabled}
+                onChange={(e) =>
+                  handleUpdateSyncConfig({ enabled: e.target.checked, autoSyncOnFinish: true })
+                }
+                className="rounded text-blue-600 w-4 h-4"
+              />
+              <span className="text-sm font-semibold text-blue-800 dark:text-blue-300">
+                Auto-Sync on &ldquo;Finish Workout&rdquo;
+              </span>
+            </label>
+          </div>
+
+          {/* Sync Provider Selector */}
+          <div className="mb-4">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              Sync Destination
+            </label>
+            <select
+              value={syncConfig.provider}
+              onChange={(e) => handleUpdateSyncConfig({ provider: e.target.value, enabled: true })}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+            >
+              <option value="gdrive_webhook">
+                Google Drive Auto-Sync (2-Way Cloud Sync via Google Apps Script)
+              </option>
+              <option value="local_auto_backup">
+                Android Google Drive Share / Direct Backup Download on Finish
+              </option>
+              <option value="github_gist">
+                GitHub Cloud Gist (2-Way Cloud Sync for Chris & Denis)
+              </option>
+            </select>
+          </div>
+
+          {/* Provider 1: Google Drive Auto-Sync */}
+          {syncConfig.provider === 'gdrive_webhook' && (
+            <div className="space-y-3 mb-4 p-4 bg-gray-50 dark:bg-gray-700/60 rounded-lg border border-gray-200 dark:border-gray-600">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Google Drive Web App URL
+                </label>
+                <input
+                  type="url"
+                  value={syncConfig.gdriveWebhookUrl}
+                  onChange={(e) =>
+                    handleUpdateSyncConfig({ gdriveWebhookUrl: e.target.value, enabled: true })
+                  }
+                  placeholder="https://script.google.com/macros/s/.../exec"
+                  className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white"
+                />
+              </div>
+
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowGDriveGuide((prev) => !prev)}
+                  className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  {showGDriveGuide
+                    ? '▲ Hide 60-Second Google Drive Setup Guide'
+                    : '▼ Show 60-Second Google Drive Setup Guide'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyGDriveScript}
+                  className="px-3 py-1 text-xs font-medium bg-gray-200 dark:bg-gray-600 text-gray-800 dark:text-gray-100 rounded hover:bg-gray-300 dark:hover:bg-gray-500 transition"
+                >
+                  📋 Copy Google Drive Script
+                </button>
+              </div>
+
+              {showGDriveGuide && (
+                <div className="text-xs text-gray-700 dark:text-gray-300 space-y-2 pt-2 border-t border-gray-200 dark:border-gray-600">
+                  <p className="font-semibold">
+                    How to connect your Google Drive in 60 seconds (100% free, no server needed):
+                  </p>
+                  <ol className="list-decimal ml-4 space-y-1">
+                    <li>
+                      Click <strong>&ldquo;📋 Copy Google Drive Script&rdquo;</strong> above.
+                    </li>
+                    <li>
+                      Open{' '}
+                      <a
+                        href="https://script.google.com"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-blue-600 dark:text-blue-400 underline"
+                      >
+                        script.google.com
+                      </a>{' '}
+                      → click <strong>New Project</strong> → paste the script and save.
+                    </li>
+                    <li>
+                      Click <strong>Deploy → New deployment</strong> → Type: <strong>Web app</strong>,
+                      Execute as: <strong>Me</strong>, Who has access: <strong>Anyone</strong>.
+                    </li>
+                    <li>
+                      Paste the generated <code>https://script.google.com/macros/s/.../exec</code> URL
+                      into the field above. Both you and your colleague can use the same URL!
+                    </li>
+                  </ol>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Provider 2: Android Share / Local Auto-Backup */}
+          {syncConfig.provider === 'local_auto_backup' && (
+            <div className="mb-4 p-4 bg-gray-50 dark:bg-gray-700/60 rounded-lg border border-gray-200 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300">
+              📱 <strong>Zero-Setup Mode:</strong> Every time you click{' '}
+              <strong>&ldquo;✓ Finish Workout&rdquo;</strong>, your smartphone automatically opens the
+              native Android share menu (where you tap <strong>Google Drive</strong>) or downloads the
+              latest <code>dogcrap_backup.json</code> file.
+            </div>
+          )}
+
+          {/* Provider 3: GitHub Cloud Gist */}
+          {syncConfig.provider === 'github_gist' && (
+            <div className="space-y-3 mb-4 p-4 bg-gray-50 dark:bg-gray-700/60 rounded-lg border border-gray-200 dark:border-gray-600">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  GitHub Personal Access Token (with <code>gist</code> scope)
+                </label>
+                <input
+                  type="password"
+                  value={syncConfig.githubToken}
+                  onChange={(e) =>
+                    handleUpdateSyncConfig({ githubToken: e.target.value, enabled: true })
+                  }
+                  placeholder="ghp_... or github_pat_..."
+                  className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Shared Gist ID (leave empty on first sync to auto-create)
+                </label>
+                <input
+                  type="text"
+                  value={syncConfig.githubGistId}
+                  onChange={(e) => handleUpdateSyncConfig({ githubGistId: e.target.value })}
+                  placeholder="Auto-filled on first sync"
+                  className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-800 dark:text-white"
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={handleSyncNow}
+              disabled={isSyncing}
+              className="bg-blue-600 text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-blue-700 transition disabled:opacity-60"
+            >
+              {isSyncing ? '🔄 Syncing...' : '🔄 Sync Now (Push & Smart Merge)'}
+            </button>
+
+            {syncConfig.lastSyncStatus && (
+              <div className="text-xs text-gray-600 dark:text-gray-400">
+                {syncConfig.lastSyncStatus}
+                {syncConfig.lastSyncedAt && (
+                  <span className="ml-1">
+                    ({new Date(syncConfig.lastSyncedAt).toLocaleTimeString('de-DE')})
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
         {/* Theme Toggle */}
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 transition-colors duration-200">
           <h3 className="text-xl font-bold text-gray-800 dark:text-white mb-4">Appearance</h3>
@@ -454,7 +679,7 @@ const Settings = () => {
           <h3 className="text-xl font-bold text-gray-800 dark:text-white mb-4">About</h3>
           <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
             <p>
-              <strong className="text-gray-800 dark:text-white">Dog Crap Workout Tracker</strong> v1.1.2
+              <strong className="text-gray-800 dark:text-white">Dog Crap Workout Tracker</strong> v1.2.0
             </p>
             <p>Rest-Pause Training Logger for Chris & Denis</p>
             <p className="pt-3 border-t border-gray-200 dark:border-gray-700">
