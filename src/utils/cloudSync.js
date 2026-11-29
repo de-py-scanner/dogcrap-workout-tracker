@@ -377,6 +377,24 @@ function doPost(e) {
   } else {
     DriveApp.createFile(FILE_NAME, content, MimeType.PLAIN_TEXT);
   }
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (ss) {
+      const payload = JSON.parse(content);
+      const workouts = (payload.data && payload.data.workouts) || [];
+      const sheet = ss.getSheets()[0];
+      sheet.clearContents();
+      const rows = [['Date', 'User', 'Plan', 'Muscle Group', 'Exercise', 'Set #', 'Weight (kg)', 'Reps', 'Volume (kg)', 'Notes']];
+      workouts.forEach(function(w) {
+        (w.exercises || []).forEach(function(ex) {
+          (ex.sets || []).forEach(function(s, idx) {
+            rows.push([w.date, w.user_id, w.plan, ex.muscle_group, ex.exercise_name, s.set_number || (idx + 1), s.weight_kg, s.reps, (s.weight_kg || 0) * (s.reps || 0), w.notes || '']);
+          });
+        });
+      });
+      sheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+    }
+  } catch (err) {}
   return ContentService.createTextOutput(JSON.stringify({ status: 'ok', updatedAt: new Date().toISOString() }))
     .setMimeType(ContentService.MimeType.JSON);
 }`;

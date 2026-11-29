@@ -64,9 +64,10 @@ const Settings = () => {
   const storageSize = getStorageSize();
   const nearLimit = isStorageNearLimit();
 
-  const handleExportCSV = () => {
-    downloadCSV(currentUser);
-    alert('CSV exported successfully!');
+  const handleExportUserCSV = (userId) => {
+    downloadCSV(userId);
+    const label = userId === 'denis' ? 'Denis' : 'Chris';
+    alert(`CSV for ${label} exported successfully!`);
   };
 
   const handleExportAllCSV = () => {
@@ -455,12 +456,22 @@ const Settings = () => {
 
           <div className="space-y-3">
             <button
-              onClick={handleExportCSV}
+              onClick={() => handleExportUserCSV('denis')}
+              className="w-full bg-indigo-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-indigo-700 transition flex items-center justify-between"
+            >
+              <span>📊 Export Workouts (CSV)</span>
+              <span className="text-sm opacity-90 font-semibold">
+                Denis only {currentUser === 'denis' ? '(Active)' : ''}
+              </span>
+            </button>
+
+            <button
+              onClick={() => handleExportUserCSV('chris')}
               className="w-full bg-blue-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-blue-700 transition flex items-center justify-between"
             >
-              <span>📊 Export My Workouts (CSV)</span>
-              <span className="text-sm opacity-75">
-                {currentUser === 'chris' ? 'Chris' : 'Denis'} only
+              <span>📊 Export Workouts (CSV)</span>
+              <span className="text-sm opacity-90 font-semibold">
+                Chris only {currentUser === 'chris' ? '(Active)' : ''}
               </span>
             </button>
 
