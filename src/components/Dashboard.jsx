@@ -1,8 +1,11 @@
 import { useApp } from '../context/AppContext';
 import { getWorkoutStats, formatDate } from '../utils/calculations';
+import { getUserWorkouts } from '../utils/storage';
 
 const Dashboard = () => {
-  const { workouts, setView, setActiveWorkout, currentUser } = useApp();
+  const { workouts, setView, setActiveWorkout, currentUser, switchUser } = useApp();
+  const otherUser = currentUser === 'chris' ? 'denis' : 'chris';
+  const otherUserWorkouts = getUserWorkouts(otherUser);
 
   const recentWorkouts = [...workouts]
     .sort((a, b) => new Date(b.date) - new Date(a.date))
@@ -29,6 +32,24 @@ const Dashboard = () => {
         </h2>
         <p className="text-gray-600 dark:text-gray-400">Track your Dog Crap training progress</p>
       </div>
+
+      {/* Hint if current user has 0 workouts but the other profile has workouts */}
+      {workouts.length === 0 && otherUserWorkouts.length > 0 && (
+        <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-900/30 border-2 border-amber-400 dark:border-amber-600 rounded-lg flex items-center justify-between flex-wrap gap-3">
+          <div className="text-sm text-amber-900 dark:text-amber-200">
+            💡 You are currently viewing <strong>{currentUser === 'chris' ? 'Chris' : 'Denis'}</strong> (0 workouts),
+            but <strong>{otherUser === 'chris' ? 'Chris' : 'Denis'}</strong> has{' '}
+            <strong>{otherUserWorkouts.length} saved workout{otherUserWorkouts.length === 1 ? '' : 's'}</strong>!
+          </div>
+          <button
+            type="button"
+            onClick={() => switchUser(otherUser)}
+            className="px-4 py-2 bg-amber-600 text-white rounded-lg text-sm font-semibold hover:bg-amber-700 transition"
+          >
+            Switch to {otherUser === 'chris' ? 'Chris' : 'Denis'} →
+          </button>
+        </div>
+      )}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">

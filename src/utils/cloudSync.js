@@ -153,8 +153,17 @@ export const mergeRemotePayload = (remotePayload) => {
     (a, b) => new Date(b.date) - new Date(a.date)
   );
 
+  // If the current active user on this device has 0 workouts, but the other user has workouts in the synced data,
+  // adopt the remote currentUser (or the user who actually has workouts) so mobile devices don't show 0 workouts!
+  let nextCurrentUser = localData.currentUser || 'chris';
+  const currentUserHasWorkouts = mergedWorkouts.some((w) => w.user_id === nextCurrentUser);
+  if (!currentUserHasWorkouts && mergedWorkouts.length > 0) {
+    nextCurrentUser = remotePayload.data.currentUser || mergedWorkouts[0].user_id || nextCurrentUser;
+  }
+
   saveData({
     ...localData,
+    currentUser: nextCurrentUser,
     workouts: mergedWorkouts
   });
 
@@ -187,6 +196,23 @@ export const mergeRemotePayload = (remotePayload) => {
 };
 
 /**
+ * Validate that a response from Google Apps Script is real JSON and not an HTML Google Sign-In page
+ */
+const parseGoogleAppsScriptResponse = async (res) => {
+  const text = await res.text();
+  if (text.trim().startsWith('<')) {
+    throw new Error(
+      'Google Drive blocked access with a Sign-In page. In Google Apps Script → Bereitstellen → Bereitstellungen verwalten → Bearbeiten (Stift-Icon), stelle "Zugriff" auf "Jeder" (OHNE Google-Konto) um!'
+    );
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error('Invalid JSON response from Google Apps Script Web App.');
+  }
+};
+
+/**
  * Sync with Google Drive via Google Apps Script Web App URL
  */
 const syncWithGoogleDriveWebhook = async (config) => {
@@ -195,32 +221,34 @@ const syncWithGoogleDriveWebhook = async (config) => {
     throw new Error('Please enter your Google Drive Apps Script Web App URL in Settings.');
   }
 
-  // 1. Try pulling remote backup first to smart-merge
+  const separator = url.includes('?') ? '&' : '?';
+  const getUrl = `${url}${separator}t=${Date.now()}`;
+
+  // 1. Pull remote backup first to smart-merge
   let mergedCount = 0;
-  try {
-    const getRes = await fetch(url, { method: 'GET' });
-    if (getRes.ok) {
-      const remoteJson = await getRes.json();
-      if (remoteJson && remoteJson.data) {
-        const mergeResult = mergeRemotePayload(remoteJson);
-        mergedCount = mergeResult.mergedCount;
-      }
-    }
-  } catch {
-    // First sync or empty remote file — proceed to push
+  const getRes = await fetch(getUrl, { method: 'GET', redirect: 'follow' });
+  if (!getRes.ok) {
+    throw new Error(`Google Drive GET failed with status ${getRes.status}`);
+  }
+  const remoteJson = await parseGoogleAppsScriptResponse(getRes);
+  if (remoteJson && remoteJson.data) {
+    const mergeResult = mergeRemotePayload(remoteJson);
+    mergedCount = mergeResult.mergedCount;
   }
 
   // 2. Push merged payload to Google Drive
   const payload = buildSyncPayload();
   const postRes = await fetch(url, {
     method: 'POST',
+    redirect: 'follow',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(payload)
   });
 
   if (!postRes.ok) {
-    throw new Error(`Google Drive sync failed with status ${postRes.status}`);
+    throw new Error(`Google Drive POST failed with status ${postRes.status}`);
   }
+  await parseGoogleAppsScriptResponse(postRes);
 
   return {
     provider: 'Google Drive',

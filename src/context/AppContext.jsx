@@ -33,10 +33,11 @@ export const AppProvider = ({ children }) => {
   const [view, setView] = useState('dashboard'); // dashboard, new-workout, workout-detail
 
   const refreshWorkouts = useCallback((userOverride) => {
-    const targetUser = userOverride || currentUser;
+    const targetUser = userOverride || getCurrentUser();
+    setCurrentUserState(targetUser);
     const userWorkouts = getUserWorkouts(targetUser);
     setWorkouts(userWorkouts);
-  }, [currentUser]);
+  }, []);
 
   // Automatically sync/pull latest workouts from cloud on app startup (and check ?gdrive= magic link)
   useEffect(() => {
@@ -45,11 +46,11 @@ export const AppProvider = ({ children }) => {
     if (config.enabled && (config.gdriveWebhookUrl || config.githubToken)) {
       performCloudSync().then((res) => {
         if (res.success) {
-          setWorkouts(getUserWorkouts(getCurrentUser()));
+          refreshWorkouts();
         }
       });
     }
-  }, []);
+  }, [refreshWorkouts]);
 
   const switchUser = (userId) => {
     setCurrentUserState(userId);

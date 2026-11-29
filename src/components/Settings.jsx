@@ -31,6 +31,7 @@ const Settings = () => {
   const [syncConfig, setSyncConfig] = useState(() => loadSyncConfig());
   const [isSyncing, setIsSyncing] = useState(false);
   const [showGDriveGuide, setShowGDriveGuide] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
 
   const handleUpdateSyncConfig = (updates) => {
     const updated = saveSyncConfig(updates);
@@ -301,15 +302,24 @@ const Settings = () => {
                     ? '▲ Hide 60-Second Google Drive Setup Guide'
                     : '▼ Show 60-Second Google Drive Setup Guide'}
                 </button>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   {syncConfig.gdriveWebhookUrl && (
-                    <button
-                      type="button"
-                      onClick={handleCopyMagicSmartphoneLink}
-                      className="px-3 py-1 text-xs font-semibold bg-green-600 text-white rounded hover:bg-green-700 transition"
-                    >
-                      📱 Copy Smartphone Sync Link
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setShowQrModal((prev) => !prev)}
+                        className="px-3 py-1 text-xs font-semibold bg-purple-600 text-white rounded hover:bg-purple-700 transition"
+                      >
+                        📷 {showQrModal ? 'Hide QR Code' : 'Show Smartphone QR Code'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCopyMagicSmartphoneLink}
+                        className="px-3 py-1 text-xs font-semibold bg-green-600 text-white rounded hover:bg-green-700 transition"
+                      >
+                        📱 Copy Smartphone Sync Link
+                      </button>
+                    </>
                   )}
                   <button
                     type="button"
@@ -320,6 +330,24 @@ const Settings = () => {
                   </button>
                 </div>
               </div>
+
+              {showQrModal && syncConfig.gdriveWebhookUrl && (
+                <div className="p-4 bg-white dark:bg-gray-800 rounded-lg border border-purple-300 dark:border-purple-600 text-center space-y-2">
+                  <div className="font-semibold text-sm text-gray-800 dark:text-white">
+                    📷 Scan with your Smartphone Camera to Connect & Sync Instantly
+                  </div>
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
+                      buildMagicSyncUrl()
+                    )}`}
+                    alt="Smartphone Sync QR Code"
+                    className="mx-auto rounded border p-2 bg-white w-48 h-48"
+                  />
+                  <p className="text-xs text-gray-600 dark:text-gray-400">
+                    Scanning this QR code opens the app on your phone, automatically saves your Google Drive Web App URL, and loads your workouts!
+                  </p>
+                </div>
+              )}
 
               {showGDriveGuide && (
                 <div className="text-xs text-gray-700 dark:text-gray-300 space-y-2 pt-2 border-t border-gray-200 dark:border-gray-600">
