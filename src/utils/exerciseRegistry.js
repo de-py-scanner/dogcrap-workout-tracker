@@ -9,12 +9,14 @@ export const PLAN_A_MUSCLES = [
   'Chest',
   'Shoulders',
   'Triceps',
+  'Biceps',
   'Back Width',
   'Back Thickness'
 ];
 
 export const PLAN_B_MUSCLES = [
   'Biceps',
+  'Triceps',
   'Forearms',
   'Quads',
   'Hamstrings',
@@ -22,9 +24,9 @@ export const PLAN_B_MUSCLES = [
 ];
 
 /**
- * Standard muscle group categories
+ * Standard muscle group categories (deduplicated across Plan A & Plan B)
  */
-export const MUSCLE_GROUPS = [...PLAN_A_MUSCLES, ...PLAN_B_MUSCLES];
+export const MUSCLE_GROUPS = Array.from(new Set([...PLAN_A_MUSCLES, ...PLAN_B_MUSCLES]));
 
 /**
  * Comprehensive base exercise catalog by muscle group
@@ -135,6 +137,8 @@ export const BASE_EXERCISE_DATABASE = {
 };
 
 const CUSTOM_EXERCISES_KEY = 'dogcrap_custom_exercises';
+const EXERCISE_OVERRIDES_KEY = 'dogcrap_exercise_overrides';
+const CUSTOM_TEMPLATES_KEY = 'dogcrap_custom_templates';
 
 /**
  * Extract and merge all unique exercises from built-in templates and base catalog
@@ -267,16 +271,72 @@ export const getCustomExercises = () => {
 };
 
 /**
- * Get all exercises (built-in + custom), deduplicated by muscle_group + exercise_name
+ * Get built-in exercise overrides (renames & muscle group reassignments) from localStorage
+ */
+export const getExerciseOverrides = () => {
+  try {
+    const saved = localStorage.getItem(EXERCISE_OVERRIDES_KEY);
+    if (!saved) return {};
+    const parsed = JSON.parse(saved);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch (error) {
+    console.error('Error loading exercise overrides:', error);
+    return {};
+  }
+};
+
+/**
+ * Save built-in exercise overrides to localStorage
+ */
+export const saveExerciseOverrides = (overrides) => {
+  try {
+    localStorage.setItem(EXERCISE_OVERRIDES_KEY, JSON.stringify(overrides || {}));
+    return true;
+  } catch (error) {
+    console.error('Error saving exercise overrides:', error);
+    return false;
+  }
+};
+
+/**
+ * Get all exercises (built-in with overrides + custom), deduplicated by muscle_group + exercise_name
  */
 export const getAllExercises = () => {
+  const overrides = getExerciseOverrides();
   const map = new Map();
-  [...BUILT_IN_EXERCISES, ...getCustomExercises()].forEach(ex => {
+
+  BUILT_IN_EXERCISES.forEach(ex => {
+    const origKey = `${ex.muscle_group}|${ex.exercise_name}`.toLowerCase();
+    const override = overrides[origKey];
+    const effective = override
+      ? {
+          ...ex,
+          muscle_group: override.muscle_group || ex.muscle_group,
+          exercise_name: override.exercise_name || ex.exercise_name,
+          original_muscle_group: ex.muscle_group,
+          original_exercise_name: ex.exercise_name,
+          isModified: true
+        }
+      : {
+          ...ex,
+          original_muscle_group: ex.muscle_group,
+          original_exercise_name: ex.exercise_name,
+          isModified: false
+        };
+
+    const key = `${effective.muscle_group}|${effective.exercise_name}`.toLowerCase();
+    if (!map.has(key)) {
+      map.set(key, effective);
+    }
+  });
+
+  getCustomExercises().forEach(ex => {
     const key = `${ex.muscle_group}|${ex.exercise_name}`.toLowerCase();
     if (!map.has(key)) {
       map.set(key, ex);
     }
   });
+
   return Array.from(map.values());
 };
 
@@ -371,6 +431,176 @@ export const deleteCustomExercise = (exerciseName, muscleGroup) => {
 
   saveCustomExercises(filtered);
   return filtered.length < customExercises.length;
+};
+
+/**
+ * Update custom templates in localStorage when an exercise is renamed or moved
+ */
+const propagateExerciseUpdateToCustomTemplates = (oldMuscleGroup, oldExerciseName, newMuscleGroup, newExerciseName) => {
+  try {
+    const raw = localStorage.getItem(CUSTOM_TEMPLATES_KEY);
+    if (!raw) return;
+    const templates = JSON.parse(raw);
+    if (!templates || typeof templates !== 'object') return;
+
+    let changed = false;
+    Object.values(templates).forEach((tpl) => {
+      if (Array.isArray(tpl.exercises)) {
+        tpl.exercises = tpl.exercises.map((ex) => {
+          if (
+            ex.muscle_group === oldMuscleGroup &&
+            ex.exercise_name?.toLowerCase() === oldExerciseName.toLowerCase()
+          ) {
+            changed = true;
+            return {
+              ...ex,
+              muscle_group: newMuscleGroup,
+              exercise_name: newExerciseName
+            };
+          }
+          return ex;
+        });
+      }
+    });
+
+    if (changed) {
+      localStorage.setItem(CUSTOM_TEMPLATES_KEY, JSON.stringify(templates));
+    }
+  } catch (error) {
+    console.error('Error propagating exercise update to custom templates:', error);
+  }
+};
+
+/**
+ * Rename an exercise and/or move it to another muscle group (works for both custom and built-in exercises)
+ */
+export const updateExerciseInRegistry = ({
+  oldMuscleGroup,
+  oldExerciseName,
+  newMuscleGroup,
+  newExerciseName,
+  originalMuscleGroup = null,
+  originalExerciseName = null
+}) => {
+  const cleanNewName = (newExerciseName || '').trim();
+  const cleanNewGroup = (newMuscleGroup || '').trim();
+
+  if (!cleanNewName || !cleanNewGroup) {
+    throw new Error('Exercise name and muscle group are required');
+  }
+
+  const sameSlot =
+    oldMuscleGroup === cleanNewGroup &&
+    oldExerciseName.toLowerCase() === cleanNewName.toLowerCase();
+
+  if (!sameSlot && exerciseExists(cleanNewName, cleanNewGroup)) {
+    throw new Error(`Exercise "${cleanNewName}" already exists in ${cleanNewGroup}`);
+  }
+
+  // 1. Check if it is a custom exercise
+  const customExercises = getCustomExercises();
+  const customIdx = customExercises.findIndex(
+    (ex) =>
+      ex.muscle_group === oldMuscleGroup &&
+      ex.exercise_name.toLowerCase() === oldExerciseName.toLowerCase()
+  );
+
+  if (customIdx !== -1) {
+    customExercises[customIdx] = {
+      ...customExercises[customIdx],
+      muscle_group: cleanNewGroup,
+      exercise_name: cleanNewName,
+      updatedAt: new Date().toISOString()
+    };
+    saveCustomExercises(customExercises);
+    propagateExerciseUpdateToCustomTemplates(oldMuscleGroup, oldExerciseName, cleanNewGroup, cleanNewName);
+    return { type: 'custom', exercise: customExercises[customIdx] };
+  }
+
+  // 2. Otherwise it is a built-in exercise -> store override keyed by original built-in muscle_group|exercise_name
+  const origGroup = originalMuscleGroup || oldMuscleGroup;
+  const origName = originalExerciseName || oldExerciseName;
+  const origKey = `${origGroup}|${origName}`.toLowerCase();
+
+  const overrides = getExerciseOverrides();
+  if (origGroup === cleanNewGroup && origName === cleanNewName) {
+    delete overrides[origKey];
+  } else {
+    overrides[origKey] = {
+      muscle_group: cleanNewGroup,
+      exercise_name: cleanNewName,
+      updatedAt: new Date().toISOString()
+    };
+  }
+  saveExerciseOverrides(overrides);
+  propagateExerciseUpdateToCustomTemplates(oldMuscleGroup, oldExerciseName, cleanNewGroup, cleanNewName);
+  return {
+    type: 'built-in',
+    exercise: {
+      muscle_group: cleanNewGroup,
+      exercise_name: cleanNewName,
+      original_muscle_group: origGroup,
+      original_exercise_name: origName
+    }
+  };
+};
+
+/**
+ * Reset a renamed/moved built-in exercise back to its original name and muscle group
+ */
+export const resetBuiltInExerciseOverride = (originalMuscleGroup, originalExerciseName) => {
+  const overrides = getExerciseOverrides();
+  const origKey = `${originalMuscleGroup}|${originalExerciseName}`.toLowerCase();
+  if (!overrides[origKey]) return false;
+  delete overrides[origKey];
+  saveExerciseOverrides(overrides);
+  return true;
+};
+
+/**
+ * Ensure every exercise present in a list of workouts is registered in customExercises
+ * if it is not already present in the exercise registry (keeps dropdowns & register in sync across devices)
+ */
+export const syncWorkoutExercisesToRegistry = (workouts = []) => {
+  if (!Array.isArray(workouts) || workouts.length === 0) return 0;
+
+  const existing = getAllExercises();
+  const existingKeys = new Set(
+    existing.map((ex) => `${ex.muscle_group}|${ex.exercise_name}`.toLowerCase())
+  );
+
+  const customExercises = getCustomExercises();
+  let addedCount = 0;
+
+  workouts.forEach((workout) => {
+    if (!Array.isArray(workout?.exercises)) return;
+    workout.exercises.forEach((ex) => {
+      const group = ex?.muscle_group?.trim();
+      const name = ex?.exercise_name?.trim();
+      if (!group || !name) return;
+
+      const key = `${group}|${name}`.toLowerCase();
+      if (!existingKeys.has(key)) {
+        existingKeys.add(key);
+        customExercises.push({
+          muscle_group: group,
+          exercise_name: name,
+          technique: 'Rest-Pause',
+          target_reps: '11-15 total',
+          alternatives: [],
+          isBuiltIn: false,
+          createdAt: workout.date || new Date().toISOString()
+        });
+        addedCount++;
+      }
+    });
+  });
+
+  if (addedCount > 0) {
+    saveCustomExercises(customExercises);
+  }
+
+  return addedCount;
 };
 
 /**

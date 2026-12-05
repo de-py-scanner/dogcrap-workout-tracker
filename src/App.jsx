@@ -7,6 +7,7 @@ import WorkoutHistory from './components/WorkoutHistory';
 import Analytics from './components/Analytics';
 import Competition from './components/Competition';
 import WorkoutTemplateManager from './components/WorkoutTemplateManager';
+import ExerciseRegister from './components/ExerciseRegister';
 import Settings from './components/Settings';
 import WorkoutDetail from './components/WorkoutDetail';
 
@@ -36,6 +37,8 @@ function AppContent() {
         return <Competition />;
       case 'templates':
         return <WorkoutTemplateManager />;
+      case 'exercises':
+        return <ExerciseRegister />;
       case 'settings':
         return <Settings />;
       default:

@@ -7,7 +7,13 @@
  */
 
 import { loadData, saveData } from './storage';
-import { getCustomExercises, saveCustomExercises } from './exerciseRegistry';
+import {
+  getCustomExercises,
+  saveCustomExercises,
+  getExerciseOverrides,
+  saveExerciseOverrides,
+  syncWorkoutExercisesToRegistry
+} from './exerciseRegistry';
 import { getCustomTemplates } from './workoutTemplates';
 
 const SYNC_CONFIG_KEY = 'dogcrap_cloud_sync_config';
@@ -94,15 +100,17 @@ export const saveSyncConfig = (updates) => {
 };
 
 /**
- * Build full sync payload (workouts + custom exercises + custom templates)
+ * Build full sync payload (workouts + custom exercises + exercise overrides + custom templates)
  */
 export const buildSyncPayload = () => {
   const appData = loadData();
+  syncWorkoutExercisesToRegistry(appData.workouts || []);
   return {
     version: '1.3.0',
     updatedAt: new Date().toISOString(),
     data: appData,
     customExercises: getCustomExercises(),
+    exerciseOverrides: getExerciseOverrides(),
     customTemplates: getCustomTemplates()
   };
 };
@@ -202,6 +210,28 @@ export const mergeRemotePayload = (remotePayload) => {
     });
     saveCustomExercises(combined);
   }
+
+  // Merge built-in exercise overrides (renames & muscle group reassignments)
+  if (remotePayload.exerciseOverrides && typeof remotePayload.exerciseOverrides === 'object') {
+    const localOverrides = getExerciseOverrides();
+    const mergedOverrides = { ...localOverrides };
+    Object.entries(remotePayload.exerciseOverrides).forEach(([key, remoteOverride]) => {
+      const localOverride = mergedOverrides[key];
+      if (!localOverride) {
+        mergedOverrides[key] = remoteOverride;
+      } else {
+        const localTime = new Date(localOverride.updatedAt || 0).getTime();
+        const remoteTime = new Date(remoteOverride.updatedAt || 0).getTime();
+        if (remoteTime > localTime) {
+          mergedOverrides[key] = remoteOverride;
+        }
+      }
+    });
+    saveExerciseOverrides(mergedOverrides);
+  }
+
+  // Ensure any exercises from merged workouts are registered in their muscle group
+  syncWorkoutExercisesToRegistry(mergedWorkouts);
 
   // Merge custom templates if present
   if (remotePayload.customTemplates && typeof remotePayload.customTemplates === 'object') {

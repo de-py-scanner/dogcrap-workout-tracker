@@ -177,6 +177,16 @@ const Header = () => {
             Templates
           </button>
           <button
+            onClick={() => setView('exercises')}
+            className={`px-3 py-1.5 text-sm md:px-4 md:py-2 md:text-base rounded-md font-medium transition-all ${
+              view === 'exercises'
+                ? 'bg-white text-blue-700'
+                : 'text-white hover:bg-white/20'
+            }`}
+          >
+            Exercises
+          </button>
+          <button
             onClick={() => setView('settings')}
             className={`px-3 py-1.5 text-sm md:px-4 md:py-2 md:text-base rounded-md font-medium transition-all ${
               view === 'settings'

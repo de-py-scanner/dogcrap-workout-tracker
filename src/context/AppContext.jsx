@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import {
+  loadData,
   getUsers,
   addUserProfile,
   deleteUserProfile,
@@ -12,6 +13,7 @@ import {
   getLastWorkoutForPlan,
   getLastExerciseData
 } from '../utils/storage';
+import { syncWorkoutExercisesToRegistry } from '../utils/exerciseRegistry';
 import {
   initSyncFromUrlParams,
   loadSyncConfig,
@@ -85,6 +87,7 @@ export const AppProvider = ({ children }) => {
 
   // Automatically sync/pull latest workouts from cloud on app startup (and check ?gdrive= magic link)
   useEffect(() => {
+    syncWorkoutExercisesToRegistry(loadData().workouts || []);
     initSyncFromUrlParams();
     const config = loadSyncConfig();
     if (config.enabled && (config.gdriveWebhookUrl || config.githubToken)) {

@@ -1,10 +1,15 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
+  MUSCLE_GROUPS,
+  getMusclesForPlan,
   getAllExercises,
   getExercisesByMuscleGroup,
   getCustomExercises,
   addCustomExercise as addRegistryExercise,
   deleteCustomExercise as deleteRegistryExercise,
+  updateExerciseInRegistry,
+  resetBuiltInExerciseOverride,
+  getExerciseOverrides,
   exerciseExists
 } from './exerciseRegistry';
 import {
@@ -36,6 +41,7 @@ import {
   getUserWorkouts,
   getLastWorkoutForPlan,
   getLastExerciseData,
+  updateExerciseInWorkouts,
   parseCSV,
   importFromCSV
 } from './storage';
@@ -330,5 +336,113 @@ describe('Storage & CSV Import Utility', () => {
     const removed = deleteUserProfile('dana');
     expect(removed).toBe(true);
     expect(Object.keys(getUsers())).not.toContain('dana');
+  });
+
+  it('includes both Triceps and Biceps in Plan A and Plan B without duplicating MUSCLE_GROUPS', () => {
+    const planA = getMusclesForPlan('A');
+    const planB = getMusclesForPlan('B');
+
+    expect(planA).toContain('Triceps');
+    expect(planA).toContain('Biceps');
+    expect(planB).toContain('Triceps');
+    expect(planB).toContain('Biceps');
+    expect(new Set(MUSCLE_GROUPS).size).toBe(MUSCLE_GROUPS.length);
+  });
+
+  it('renames and moves exercises between muscle groups and propagates to workouts', () => {
+    addRegistryExercise({
+      muscle_group: 'Triceps',
+      exercise_name: 'Mistaken Bicep Curl'
+    });
+    addWorkout({
+      id: 'w-move-1',
+      user_id: 'denis',
+      date: '2026-12-05',
+      plan: 'A',
+      exercises: [
+        {
+          id: 'ex-1',
+          muscle_group: 'Triceps',
+          exercise_name: 'Mistaken Bicep Curl',
+          sets: [{ set_number: 1, weight_kg: 30, reps: 12 }]
+        }
+      ]
+    });
+
+    updateExerciseInRegistry({
+      oldMuscleGroup: 'Triceps',
+      oldExerciseName: 'Mistaken Bicep Curl',
+      newMuscleGroup: 'Biceps',
+      newExerciseName: 'EZ-Bar Preacher Curl'
+    });
+    const updatedCount = updateExerciseInWorkouts(
+      'Triceps',
+      'Mistaken Bicep Curl',
+      'Biceps',
+      'EZ-Bar Preacher Curl'
+    );
+
+    expect(updatedCount).toBe(1);
+    expect(exerciseExists('Mistaken Bicep Curl', 'Triceps')).toBe(false);
+    expect(exerciseExists('EZ-Bar Preacher Curl', 'Biceps')).toBe(true);
+
+    const denisWorkouts = getUserWorkouts('denis');
+    expect(denisWorkouts[0].exercises[0].muscle_group).toBe('Biceps');
+    expect(denisWorkouts[0].exercises[0].exercise_name).toBe('EZ-Bar Preacher Curl');
+
+    // Built-in rename override and reset
+    updateExerciseInRegistry({
+      oldMuscleGroup: 'Triceps',
+      oldExerciseName: 'Cable Pushdowns',
+      newMuscleGroup: 'Triceps',
+      newExerciseName: 'Trizepsdrücken am Kabel'
+    });
+    expect(Object.keys(getExerciseOverrides())).toHaveLength(1);
+    expect(exerciseExists('Trizepsdrücken am Kabel', 'Triceps')).toBe(true);
+
+    expect(resetBuiltInExerciseOverride('Triceps', 'Cable Pushdowns')).toBe(true);
+    expect(exerciseExists('Cable Pushdowns', 'Triceps')).toBe(true);
+  });
+
+  it('syncs workout custom exercises and overrides via Cloud Sync payload', () => {
+    const remotePayload = {
+      version: '1.3.0',
+      data: {
+        workouts: [
+          {
+            id: 'remote-tricep-w1',
+            user_id: 'denis',
+            date: '2026-12-05',
+            plan: 'B',
+            exercises: [
+              {
+                id: 'ex-remote-1',
+                muscle_group: 'Triceps',
+                exercise_name: 'Single-Arm Cable Extension',
+                sets: [{ set_number: 1, weight_kg: 15, reps: 14 }]
+              }
+            ]
+          }
+        ]
+      },
+      exerciseOverrides: {
+        'biceps|barbell curls': {
+          muscle_group: 'Biceps',
+          exercise_name: 'Langhantel Curls',
+          updatedAt: '2026-12-05T18:00:00.000Z'
+        }
+      }
+    };
+
+    mergeRemotePayload(remotePayload);
+
+    // Custom exercise from synced workout is automatically selectable under Triceps
+    expect(getExercisesForMuscleWithCustom('Triceps')).toContain('Single-Arm Cable Extension');
+    // Built-in rename override synced properly
+    expect(getExercisesForMuscleWithCustom('Biceps')).toContain('Langhantel Curls');
+
+    const payload = buildSyncPayload();
+    expect(payload.customExercises.some(e => e.exercise_name === 'Single-Arm Cable Extension')).toBe(true);
+    expect(payload.exerciseOverrides['biceps|barbell curls'].exercise_name).toBe('Langhantel Curls');
   });
 });

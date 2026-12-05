@@ -186,6 +186,41 @@ export const deleteWorkout = (workoutId) => {
 };
 
 /**
+ * Propagate an exercise rename or muscle group change across all stored workouts
+ */
+export const updateExerciseInWorkouts = (oldMuscleGroup, oldExerciseName, newMuscleGroup, newExerciseName) => {
+  const data = loadData();
+  let updatedExercisesCount = 0;
+
+  data.workouts = data.workouts.map((workout) => {
+    if (!Array.isArray(workout.exercises)) return workout;
+    let workoutChanged = false;
+    const updatedExercises = workout.exercises.map((ex) => {
+      if (
+        ex.muscle_group === oldMuscleGroup &&
+        ex.exercise_name?.toLowerCase() === oldExerciseName.toLowerCase()
+      ) {
+        workoutChanged = true;
+        updatedExercisesCount++;
+        return {
+          ...ex,
+          muscle_group: newMuscleGroup,
+          exercise_name: newExerciseName
+        };
+      }
+      return ex;
+    });
+    return workoutChanged ? { ...workout, exercises: updatedExercises } : workout;
+  });
+
+  if (updatedExercisesCount > 0) {
+    saveData(data);
+  }
+
+  return updatedExercisesCount;
+};
+
+/**
  * Get the last workout for a specific plan and user
  */
 export const getLastWorkoutForPlan = (userId, plan) => {
