@@ -52,6 +52,86 @@ export const saveData = (data) => {
 };
 
 /**
+ * Get all registered users
+ */
+export const getUsers = () => {
+  const data = loadData();
+  const deleted = new Set(data.deletedUsers || []);
+  const defaultUsers = {};
+  if (!deleted.has('chris')) {
+    defaultUsers.chris = { id: 'chris', name: 'Chris' };
+  }
+  if (!deleted.has('denis')) {
+    defaultUsers.denis = { id: 'denis', name: 'Denis' };
+  }
+  const customUsers = { ...(data.users || {}) };
+  deleted.forEach((id) => delete customUsers[id]);
+  const combined = { ...defaultUsers, ...customUsers };
+  if (Object.keys(combined).length === 0) {
+    return { chris: { id: 'chris', name: 'Chris' } };
+  }
+  return combined;
+};
+
+/**
+ * Add a new user profile (e.g., "Dana")
+ */
+export const addUserProfile = (displayName) => {
+  const cleanName = (displayName || '').trim();
+  if (!cleanName) return null;
+
+  const userId = cleanName.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  if (!userId) return null;
+
+  const data = loadData();
+  const users = getUsers();
+  users[userId] = { id: userId, name: cleanName };
+  data.users = users;
+  data.deletedUsers = (data.deletedUsers || []).filter((id) => id !== userId);
+  data.currentUser = userId;
+  saveData(data);
+  return users[userId];
+};
+
+/**
+ * Delete a user profile (and optionally their workouts)
+ */
+export const deleteUserProfile = (userId, deleteWorkoutsToo = false) => {
+  const users = getUsers();
+  const userIds = Object.keys(users);
+  if (userIds.length <= 1 || !users[userId]) {
+    return false;
+  }
+
+  const data = loadData();
+  delete users[userId];
+  data.users = users;
+  const deletedSet = new Set(data.deletedUsers || []);
+  deletedSet.add(userId);
+  data.deletedUsers = Array.from(deletedSet);
+
+  const removedIds = [];
+  if (deleteWorkoutsToo) {
+    data.workouts = (data.workouts || []).filter((w) => {
+      if (w.user_id === userId) {
+        removedIds.push(w.id);
+        return false;
+      }
+      return true;
+    });
+  }
+
+  const remainingIds = Object.keys(users);
+  if (data.currentUser === userId) {
+    data.currentUser = remainingIds[0];
+  }
+
+  saveData(data);
+  removedIds.forEach((id) => enqueueDelete(id));
+  return true;
+};
+
+/**
  * Get current user
  */
 export const getCurrentUser = () => {
@@ -115,6 +195,48 @@ export const deleteWorkout = (workoutId) => {
   data.workouts = data.workouts.filter(w => w.id !== workoutId);
   saveData(data);
   enqueueDelete(workoutId);
+};
+
+/**
+ * Propagate an exercise rename or muscle group change across all stored workouts
+ */
+export const updateExerciseInWorkouts = (oldMuscleGroup, oldExerciseName, newMuscleGroup, newExerciseName) => {
+  const data = loadData();
+  let updatedExercisesCount = 0;
+  const modifiedWorkouts = [];
+
+  data.workouts = data.workouts.map((workout) => {
+    if (!Array.isArray(workout.exercises)) return workout;
+    let workoutChanged = false;
+    const updatedExercises = workout.exercises.map((ex) => {
+      if (
+        ex.muscle_group === oldMuscleGroup &&
+        ex.exercise_name?.toLowerCase() === oldExerciseName.toLowerCase()
+      ) {
+        workoutChanged = true;
+        updatedExercisesCount++;
+        return {
+          ...ex,
+          muscle_group: newMuscleGroup,
+          exercise_name: newExerciseName
+        };
+      }
+      return ex;
+    });
+    if (workoutChanged) {
+      const updated = { ...workout, exercises: updatedExercises };
+      modifiedWorkouts.push(updated);
+      return updated;
+    }
+    return workout;
+  });
+
+  if (updatedExercisesCount > 0) {
+    saveData(data);
+    modifiedWorkouts.forEach((w) => enqueueUpsert(w));
+  }
+
+  return updatedExercisesCount;
 };
 
 /**
@@ -382,7 +504,6 @@ export const importFromCSV = (csvString, strategy = 'merge') => {
     const data = loadData();
     let imported = 0;
     let skipped = 0;
-    let replaced = 0;
 
     if (strategy === 'replace') {
       // Replace all workouts

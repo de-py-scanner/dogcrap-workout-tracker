@@ -1,5 +1,9 @@
 import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import {
+  loadData,
+  getUsers,
+  addUserProfile,
+  deleteUserProfile,
   getCurrentUser,
   setCurrentUser as saveCurrentUser,
   getUserWorkouts,
@@ -9,11 +13,13 @@ import {
   getLastWorkoutForPlan,
   getLastExerciseData
 } from '../utils/storage';
+import { syncWorkoutExercisesToRegistry } from '../utils/exerciseRegistry';
 import { syncFromCloud, getPendingCount } from '../utils/cloudSync';
 import { isCloudEnabled } from '../utils/supabaseClient';
 
 const AppContext = createContext();
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useApp = () => {
   const context = useContext(AppContext);
   if (!context) {
@@ -23,33 +29,74 @@ export const useApp = () => {
 };
 
 export const AppProvider = ({ children }) => {
-  const [currentUser, setCurrentUserState] = useState(getCurrentUser());
-  const [workouts, setWorkouts] = useState([]);
+  const [users, setUsers] = useState(() => getUsers());
+  const [currentUser, setCurrentUserState] = useState(() => getCurrentUser());
+  const [workouts, setWorkouts] = useState(() => getUserWorkouts(getCurrentUser()));
   const [activeWorkout, setActiveWorkout] = useState(null);
   const [view, setView] = useState('dashboard'); // dashboard, new-workout, workout-detail
   // 'local' = no cloud configured, otherwise: syncing | synced | offline | error
   const [syncStatus, setSyncStatus] = useState(isCloudEnabled() ? 'syncing' : 'local');
   const currentUserRef = useRef(currentUser);
-  currentUserRef.current = currentUser;
-
-  // Load user workouts on user change
   useEffect(() => {
-    refreshWorkouts();
+    currentUserRef.current = currentUser;
   }, [currentUser]);
 
-  const refreshWorkouts = () => {
-    const userWorkouts = getUserWorkouts(currentUserRef.current);
-    setWorkouts(userWorkouts);
+  const refreshWorkouts = useCallback((userOverride) => {
+    const targetUser = userOverride || currentUserRef.current || getCurrentUser();
+    setUsers(getUsers());
+    setWorkouts(getUserWorkouts(targetUser));
+  }, []);
+
+  const addNewUser = (displayName) => {
+    const created = addUserProfile(displayName);
+    if (created) {
+      setUsers(getUsers());
+      setCurrentUserState(created.id);
+      setWorkouts(getUserWorkouts(created.id));
+      setActiveWorkout(null);
+      setView('dashboard');
+    }
+    return created;
+  };
+
+  const removeUser = (userId, deleteWorkoutsToo = false) => {
+    const success = deleteUserProfile(userId, deleteWorkoutsToo);
+    if (success) {
+      const nextUser = getCurrentUser();
+      setUsers(getUsers());
+      setCurrentUserState(nextUser);
+      setWorkouts(getUserWorkouts(nextUser));
+      if (activeWorkout?.user_id === userId) {
+        setActiveWorkout(null);
+      }
+    }
+    return success;
+  };
+
+  const reassignWorkoutUser = (workoutId, newUserId) => {
+    const updated = updateWorkout(workoutId, { user_id: newUserId });
+    if (updated) {
+      saveCurrentUser(newUserId);
+      setCurrentUserState(newUserId);
+      setWorkouts(getUserWorkouts(newUserId));
+      if (activeWorkout?.id === workoutId) {
+        setActiveWorkout((prev) => ({ ...prev, ...updated, isResumed: prev?.isResumed }));
+      }
+    }
+    return updated;
   };
 
   // Pull the shared cloud state on start, when the app comes back online,
   // and when the (installed) app returns to the foreground.
   const runSync = useCallback(async () => {
+    syncWorkoutExercisesToRegistry(loadData().workouts || []);
     if (!isCloudEnabled()) return;
     setSyncStatus('syncing');
     try {
       await syncFromCloud();
+      syncWorkoutExercisesToRegistry(loadData().workouts || []);
       setSyncStatus('synced');
+      setUsers(getUsers());
       setWorkouts(getUserWorkouts(currentUserRef.current));
     } catch (error) {
       console.warn('Cloud sync failed:', error.message);
@@ -59,13 +106,16 @@ export const AppProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    runSync();
+    const timer = setTimeout(() => {
+      runSync();
+    }, 0);
     const onVisible = () => {
       if (document.visibilityState === 'visible') runSync();
     };
     window.addEventListener('online', runSync);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      clearTimeout(timer);
       window.removeEventListener('online', runSync);
       document.removeEventListener('visibilitychange', onVisible);
     };
@@ -74,6 +124,7 @@ export const AppProvider = ({ children }) => {
   const switchUser = (userId) => {
     setCurrentUserState(userId);
     saveCurrentUser(userId);
+    setWorkouts(getUserWorkouts(userId));
     setActiveWorkout(null);
     setView('dashboard');
   };
@@ -197,6 +248,7 @@ export const AppProvider = ({ children }) => {
 
   const value = {
     // State
+    users,
     currentUser,
     workouts,
     activeWorkout,
@@ -206,6 +258,9 @@ export const AppProvider = ({ children }) => {
 
     // Actions
     switchUser,
+    addNewUser,
+    removeUser,
+    reassignWorkoutUser,
     setView,
     createWorkout,
     saveWorkout,

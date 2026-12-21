@@ -1,8 +1,13 @@
 import { useApp } from '../context/AppContext';
 import { getWorkoutStats, formatDate } from '../utils/calculations';
+import { getUserWorkouts } from '../utils/storage';
 
 const Dashboard = () => {
-  const { workouts, setView, setActiveWorkout, currentUser } = useApp();
+  const { users, workouts, setView, setActiveWorkout, currentUser, switchUser } = useApp();
+  const currentUserName = users?.[currentUser]?.name || (currentUser === 'chris' ? 'Chris' : 'Denis');
+  const otherUser = currentUser === 'chris' ? 'denis' : 'chris';
+  const otherUserName = users?.[otherUser]?.name || (otherUser === 'chris' ? 'Chris' : 'Denis');
+  const otherUserWorkouts = getUserWorkouts(otherUser);
 
   const recentWorkouts = [...workouts]
     .sort((a, b) => new Date(b.date) - new Date(a.date))
@@ -25,10 +30,28 @@ const Dashboard = () => {
     <div className="container mx-auto px-4 py-6">
       <div className="mb-6">
         <h2 className="text-3xl font-bold text-gray-800 dark:text-white mb-2">
-          Welcome back, {currentUser === 'chris' ? 'Chris' : 'Denis'}!
+          Welcome back, {currentUserName}!
         </h2>
         <p className="text-gray-600 dark:text-gray-400">Track your Dog Crap training progress</p>
       </div>
+
+      {/* Hint if current user has 0 workouts but the other profile has workouts */}
+      {workouts.length === 0 && otherUserWorkouts.length > 0 && (
+        <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-900/30 border-2 border-amber-400 dark:border-amber-600 rounded-lg flex items-center justify-between flex-wrap gap-3">
+          <div className="text-sm text-amber-900 dark:text-amber-200">
+            💡 You are currently viewing <strong>{currentUserName}</strong> (0 workouts),
+            but <strong>{otherUserName}</strong> has{' '}
+            <strong>{otherUserWorkouts.length} saved workout{otherUserWorkouts.length === 1 ? '' : 's'}</strong>!
+          </div>
+          <button
+            type="button"
+            onClick={() => switchUser(otherUser)}
+            className="px-4 py-2 bg-amber-600 text-white rounded-lg text-sm font-semibold hover:bg-amber-700 transition"
+          >
+            Switch to {otherUserName} →
+          </button>
+        </div>
+      )}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">

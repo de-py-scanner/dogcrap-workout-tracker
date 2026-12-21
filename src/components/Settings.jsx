@@ -13,13 +13,34 @@ import {
 import { seedDatabase, getSeedDataStats } from '../utils/seedData';
 
 const Settings = () => {
-  const { currentUser, refreshWorkouts } = useApp();
+  const { users, currentUser, switchUser, addNewUser, removeUser } = useApp();
   const { isDarkMode, toggleTheme } = useTheme();
   const [importStatus, setImportStatus] = useState('');
   const [seedStatus, setSeedStatus] = useState('');
   const [csvImportStatus, setCsvImportStatus] = useState('');
   const [csvPreview, setCsvPreview] = useState(null);
   const [csvStrategy, setCsvStrategy] = useState('smart');
+  const [newAthleteName, setNewAthleteName] = useState('');
+
+  const handleAddAthlete = (e) => {
+    e.preventDefault();
+    if (!newAthleteName.trim()) return;
+    const created = addNewUser(newAthleteName.trim());
+    if (created) {
+      setNewAthleteName('');
+      alert(`✅ Athlete profile "${created.name}" created!`);
+    }
+  };
+
+  const handleRemoveAthlete = (userObj) => {
+    if (Object.keys(users || {}).length <= 1) {
+      alert('At least one athlete profile must remain.');
+      return;
+    }
+    if (window.confirm(`Delete athlete profile "${userObj.name}"?`)) {
+      removeUser(userObj.id, false);
+    }
+  };
 
   const storageSize = getStorageSize();
   const nearLimit = isStorageNearLimit();
@@ -167,6 +188,63 @@ const Settings = () => {
       <h2 className="text-3xl font-bold text-gray-800 dark:text-white mb-6">Settings & Data Management</h2>
 
       <div className="space-y-6">
+        {/* Athlete / Profile Management */}
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 transition-colors duration-200">
+          <h3 className="text-xl font-bold text-gray-800 dark:text-white mb-2">
+            👥 Athlete Profiles
+          </h3>
+          <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+            Add new training partners (e.g., Dana) or remove profiles. All athletes appear in the header and workout athlete selector.
+          </p>
+
+          <div className="flex flex-wrap gap-2 mb-4">
+            {Object.values(users || {}).map((u) => (
+              <div
+                key={u.id}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm font-medium ${
+                  currentUser === u.id
+                    ? 'bg-blue-50 dark:bg-blue-900/40 border-blue-500 text-blue-700 dark:text-blue-300'
+                    : 'bg-gray-50 dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-800 dark:text-gray-200'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => switchUser(u.id)}
+                  className="font-semibold"
+                >
+                  {u.name} {currentUser === u.id ? '(Active)' : ''}
+                </button>
+                {Object.keys(users || {}).length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveAthlete(u)}
+                    className="text-red-500 hover:text-red-700 font-bold ml-1"
+                    title={`Delete ${u.name}`}
+                  >
+                    🗑️
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <form onSubmit={handleAddAthlete} className="flex gap-2">
+            <input
+              type="text"
+              value={newAthleteName}
+              onChange={(e) => setNewAthleteName(e.target.value)}
+              placeholder="New athlete name (e.g., Dana)"
+              className="flex-1 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"
+            />
+            <button
+              type="submit"
+              className="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 transition"
+            >
+              + Add Athlete
+            </button>
+          </form>
+        </div>
+
         {/* Theme Toggle */}
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 transition-colors duration-200">
           <h3 className="text-xl font-bold text-gray-800 dark:text-white mb-4">Appearance</h3>
@@ -235,7 +313,7 @@ const Settings = () => {
             >
               <span>📊 Export My Workouts (CSV)</span>
               <span className="text-sm opacity-75">
-                {currentUser === 'chris' ? 'Chris' : 'Denis'} only
+                {users?.[currentUser]?.name || currentUser} only
               </span>
             </button>
 
@@ -244,7 +322,9 @@ const Settings = () => {
               className="w-full bg-purple-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-purple-700 transition flex items-center justify-between"
             >
               <span>📊 Export All Workouts (CSV)</span>
-              <span className="text-sm opacity-75">Chris + Denis</span>
+              <span className="text-sm opacity-75">
+                {Object.values(users || {}).map((u) => u.name).join(' + ')}
+              </span>
             </button>
 
             <button
@@ -454,7 +534,7 @@ const Settings = () => {
           <h3 className="text-xl font-bold text-gray-800 dark:text-white mb-4">About</h3>
           <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
             <p>
-              <strong className="text-gray-800 dark:text-white">Dog Crap Workout Tracker</strong> v1.1.2
+              <strong className="text-gray-800 dark:text-white">Dog Crap Workout Tracker</strong> v1.3.0
             </p>
             <p>Rest-Pause Training Logger for Chris & Denis</p>
             <p className="pt-3 border-t border-gray-200 dark:border-gray-700">

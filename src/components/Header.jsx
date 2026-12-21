@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { key: 'analytics', label: 'Analytics' },
   { key: 'competition', label: 'Competition' },
   { key: 'templates', label: 'Templates' },
+  { key: 'exercises', label: 'Exercises' },
   { key: 'settings', label: 'Settings' }
 ];
 
@@ -19,8 +20,12 @@ const SYNC_BADGE = {
 };
 
 const Header = () => {
-  const { currentUser, switchUser, setView, view, syncStatus, runSync } = useApp();
+  const { users, currentUser, switchUser, setView, view, syncStatus, runSync } = useApp();
   const badge = SYNC_BADGE[syncStatus] || SYNC_BADGE.local;
+  const userList = Object.values(users || {
+    chris: { id: 'chris', name: 'Chris' },
+    denis: { id: 'denis', name: 'Denis' }
+  });
 
   return (
     <header className="bg-gradient-to-r from-blue-600 to-blue-800 dark:from-blue-800 dark:to-gray-900 text-white shadow-lg transition-colors duration-200">
@@ -46,27 +51,20 @@ const Header = () => {
           {/* User Selection */}
           <div className="flex items-center gap-4">
             <span className="text-sm font-medium">Training as:</span>
-            <div className="flex gap-2 bg-white/10 rounded-lg p-1">
-              <button
-                onClick={() => switchUser('chris')}
-                className={`px-4 py-2 rounded-md font-medium transition-all ${
-                  currentUser === 'chris'
-                    ? 'bg-white text-blue-700 shadow-md'
-                    : 'text-white hover:bg-white/20'
-                }`}
-              >
-                Chris
-              </button>
-              <button
-                onClick={() => switchUser('denis')}
-                className={`px-4 py-2 rounded-md font-medium transition-all ${
-                  currentUser === 'denis'
-                    ? 'bg-white text-blue-700 shadow-md'
-                    : 'text-white hover:bg-white/20'
-                }`}
-              >
-                Denis
-              </button>
+            <div className="flex flex-wrap gap-2 bg-white/10 rounded-lg p-1">
+              {userList.map((u) => (
+                <button
+                  key={u.id}
+                  onClick={() => switchUser(u.id)}
+                  className={`px-4 py-2 rounded-md font-medium transition-all ${
+                    currentUser === u.id
+                      ? 'bg-white text-blue-700 shadow-md'
+                      : 'text-white hover:bg-white/20'
+                  }`}
+                >
+                  {u.name}
+                </button>
+              ))}
             </div>
           </div>
         </div>

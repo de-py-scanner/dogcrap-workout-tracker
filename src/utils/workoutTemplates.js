@@ -295,8 +295,12 @@ export const getTemplate = (templateId) => {
 export const getTemplatesForPlan = (plan) => {
   const allTemplates = getAllTemplates();
   return Object.entries(allTemplates)
-    .filter(([id, template]) => template.plan === plan)
-    .map(([id, template]) => ({ id, ...template }));
+    .filter(([, template]) => template.plan === plan)
+    .map(([id, template]) => ({
+      id,
+      ...template,
+      exerciseCount: template.exercises?.length || 0
+    }));
 };
 
 /**

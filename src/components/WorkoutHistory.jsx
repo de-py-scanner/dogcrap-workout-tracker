@@ -4,7 +4,7 @@ import { getWorkoutStats, formatDate } from '../utils/calculations';
 import WorkoutDetail from './WorkoutDetail';
 
 const WorkoutHistory = () => {
-  const { workouts, setActiveWorkout, setView } = useApp();
+  const { workouts, setView } = useApp();
   const [selectedWorkout, setSelectedWorkout] = useState(null);
   const [filterPlan, setFilterPlan] = useState('all');
 
@@ -37,7 +37,7 @@ const WorkoutHistory = () => {
             className={`px-4 py-2 rounded-lg font-medium transition ${
               filterPlan === 'all'
                 ? 'bg-blue-600 text-white'
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600'
             }`}
           >
             All Plans
@@ -47,7 +47,7 @@ const WorkoutHistory = () => {
             className={`px-4 py-2 rounded-lg font-medium transition ${
               filterPlan === 'A'
                 ? 'bg-blue-600 text-white'
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600'
             }`}
           >
             Plan A
@@ -57,7 +57,7 @@ const WorkoutHistory = () => {
             className={`px-4 py-2 rounded-lg font-medium transition ${
               filterPlan === 'B'
                 ? 'bg-green-600 text-white'
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600'
             }`}
           >
             Plan B
@@ -98,7 +98,7 @@ const WorkoutHistory = () => {
                   </div>
                   <div className="text-right">
                     <div className="text-sm text-gray-600 dark:text-gray-400">Volume</div>
-                    <div className="font-bold text-gray-800">
+                    <div className="font-bold text-gray-800 dark:text-white">
                       {stats.totalVolume.toLocaleString()} kg
                     </div>
                   </div>
@@ -108,7 +108,7 @@ const WorkoutHistory = () => {
                   {formatDate(workout.date)}
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 mb-3 text-sm">
+                <div className="grid grid-cols-3 gap-2 mb-3 text-sm text-gray-800 dark:text-gray-200">
                   <div>
                     <div className="text-gray-600 dark:text-gray-400">Exercises</div>
                     <div className="font-semibold">{stats.exerciseCount}</div>
@@ -124,7 +124,7 @@ const WorkoutHistory = () => {
                 </div>
 
                 {workout.notes && (
-                  <div className="text-xs text-gray-600 dark:text-gray-400 bg-gray-50 p-2 rounded">
+                  <div className="text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-700 p-2 rounded">
                     "{workout.notes.substring(0, 60)}
                     {workout.notes.length > 60 ? '...' : ''}"
                   </div>
@@ -137,7 +137,7 @@ const WorkoutHistory = () => {
                       {workout.exercises.slice(0, 3).map((ex, idx) => (
                         <span
                           key={idx}
-                          className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded"
+                          className="text-xs bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-1 rounded"
                         >
                           {ex.exercise_name}
                         </span>

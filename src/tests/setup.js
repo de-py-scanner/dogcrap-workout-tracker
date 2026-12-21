@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
 // Mock localStorage
@@ -20,7 +20,7 @@ const localStorageMock = (() => {
   };
 })();
 
-global.localStorage = localStorageMock;
+globalThis.localStorage = localStorageMock;
 
 // Cleanup after each test
 afterEach(() => {
