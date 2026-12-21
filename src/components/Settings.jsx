@@ -10,10 +10,16 @@ import {
   getStorageSize,
   isStorageNearLimit
 } from '../utils/storage';
+import {
+  loadUserSyncConfig,
+  saveUserSyncConfig,
+  buildMagicSyncUrl,
+  GOOGLE_APPS_SCRIPT_TEMPLATE
+} from '../utils/cloudSync';
 import { seedDatabase, getSeedDataStats } from '../utils/seedData';
 
 const Settings = () => {
-  const { users, currentUser, switchUser, addNewUser, removeUser } = useApp();
+  const { users, currentUser, switchUser, addNewUser, removeUser, runSync } = useApp();
   const { isDarkMode, toggleTheme } = useTheme();
   const [importStatus, setImportStatus] = useState('');
   const [seedStatus, setSeedStatus] = useState('');
@@ -21,6 +27,72 @@ const Settings = () => {
   const [csvPreview, setCsvPreview] = useState(null);
   const [csvStrategy, setCsvStrategy] = useState('smart');
   const [newAthleteName, setNewAthleteName] = useState('');
+
+  // Per-user Google Drive sync state
+  const [syncState, setSyncState] = useState(() => ({
+    userId: currentUser,
+    config: loadUserSyncConfig(currentUser)
+  }));
+  const [isSyncingNow, setIsSyncingNow] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState(null);
+  const [showScriptCode, setShowScriptCode] = useState(false);
+
+  const activeSyncConfig =
+    syncState.userId === currentUser ? syncState.config : loadUserSyncConfig(currentUser);
+  const activeAthleteName = users?.[currentUser]?.name || currentUser;
+
+  const updateActiveSyncConfig = (partial) => {
+    const saved = saveUserSyncConfig(currentUser, partial);
+    setSyncState({ userId: currentUser, config: saved });
+    return saved;
+  };
+
+  const handleSaveAndSync = async (e) => {
+    e.preventDefault();
+    const url = (activeSyncConfig.gdriveWebhookUrl || '').trim();
+    if (!url.startsWith('https://script.google.com/')) {
+      setSyncFeedback({
+        type: 'error',
+        text: 'Please enter a valid Google Apps Script Web App URL (https://script.google.com/...).'
+      });
+      return;
+    }
+    updateActiveSyncConfig({ enabled: true, gdriveWebhookUrl: url });
+    setIsSyncingNow(true);
+    setSyncFeedback({ type: 'info', text: `Syncing ${activeAthleteName}'s workouts...` });
+    const res = await runSync(currentUser);
+    setIsSyncingNow(false);
+    setSyncState({ userId: currentUser, config: loadUserSyncConfig(currentUser) });
+    if (res?.success) {
+      setSyncFeedback({
+        type: 'success',
+        text: `Synced ${res.totalWorkouts} workout(s) for ${activeAthleteName}!`
+      });
+    } else {
+      setSyncFeedback({
+        type: 'error',
+        text: res?.error || 'Google Drive Sync failed.'
+      });
+    }
+  };
+
+  const handleCopyMagicLink = () => {
+    const url = buildMagicSyncUrl(currentUser);
+    if (!url) return;
+    navigator.clipboard?.writeText(url);
+    setSyncFeedback({
+      type: 'success',
+      text: `Magic Sync Link for ${activeAthleteName} copied to clipboard!`
+    });
+  };
+
+  const handleCopyScript = () => {
+    navigator.clipboard?.writeText(GOOGLE_APPS_SCRIPT_TEMPLATE);
+    setSyncFeedback({
+      type: 'success',
+      text: 'Google Apps Script code copied to clipboard!'
+    });
+  };
 
   const handleAddAthlete = (e) => {
     e.preventDefault();
@@ -243,6 +315,139 @@ const Settings = () => {
               + Add Athlete
             </button>
           </form>
+        </div>
+
+        {/* Per-User Google Drive Sync */}
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 transition-colors duration-200 border-2 border-blue-200 dark:border-blue-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 className="text-xl font-bold text-gray-800 dark:text-white">
+              ☁️ Google Drive Sync ({activeAthleteName})
+            </h3>
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                activeSyncConfig.enabled && activeSyncConfig.gdriveWebhookUrl
+                  ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+                  : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
+              }`}
+            >
+              {activeSyncConfig.enabled && activeSyncConfig.gdriveWebhookUrl
+                ? 'Configured'
+                : 'Not configured'}
+            </span>
+          </div>
+          <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+            Each athlete connects their own Google Drive. Only <strong>{activeAthleteName}</strong>&apos;s workouts are synced with this URL.
+          </p>
+
+          <form onSubmit={handleSaveAndSync} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Google Apps Script Web App URL for {activeAthleteName}
+              </label>
+              <input
+                type="url"
+                value={activeSyncConfig.gdriveWebhookUrl}
+                onChange={(e) =>
+                  setSyncState({
+                    userId: currentUser,
+                    config: { ...activeSyncConfig, gdriveWebhookUrl: e.target.value }
+                  })
+                }
+                placeholder="https://script.google.com/macros/s/.../exec"
+                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-6">
+              <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={activeSyncConfig.enabled}
+                  onChange={(e) => updateActiveSyncConfig({ enabled: e.target.checked })}
+                  className="rounded text-blue-600"
+                />
+                Enable sync for {activeAthleteName}
+              </label>
+              <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={activeSyncConfig.autoSyncOnFinish}
+                  onChange={(e) =>
+                    updateActiveSyncConfig({ autoSyncOnFinish: e.target.checked })
+                  }
+                  className="rounded text-blue-600"
+                />
+                Auto-sync on workout finish
+              </label>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="submit"
+                disabled={isSyncingNow}
+                className="px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition disabled:opacity-50"
+              >
+                {isSyncingNow ? '🔄 Syncing...' : `☁️ Save & Sync ${activeAthleteName}`}
+              </button>
+              {activeSyncConfig.gdriveWebhookUrl && (
+                <button
+                  type="button"
+                  onClick={handleCopyMagicLink}
+                  className="px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-700 transition"
+                >
+                  🔗 Copy Smartphone Sync Link
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowScriptCode((prev) => !prev)}
+                className="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 text-sm font-medium rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition"
+              >
+                {showScriptCode ? 'Hide Apps Script' : '📄 Show Apps Script Setup'}
+              </button>
+            </div>
+          </form>
+
+          {activeSyncConfig.lastSyncedAt && (
+            <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+              Last synced ({activeAthleteName}):{' '}
+              {new Date(activeSyncConfig.lastSyncedAt).toLocaleString()}
+            </p>
+          )}
+
+          {syncFeedback && (
+            <div
+              className={`mt-3 p-3 rounded-lg text-sm ${
+                syncFeedback.type === 'error'
+                  ? 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800'
+                  : syncFeedback.type === 'info'
+                    ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
+                    : 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-800'
+              }`}
+            >
+              {syncFeedback.text}
+            </div>
+          )}
+
+          {showScriptCode && (
+            <div className="mt-4 p-4 bg-gray-50 dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                  1. Open script.google.com → New Project → Paste code → Deploy as Web App (Access: Anyone)
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyScript}
+                  className="px-2.5 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700"
+                >
+                  Copy Code
+                </button>
+              </div>
+              <pre className="text-xs overflow-x-auto max-h-48 text-gray-800 dark:text-gray-200 whitespace-pre-wrap">
+                {GOOGLE_APPS_SCRIPT_TEMPLATE}
+              </pre>
+            </div>
+          )}
         </div>
 
         {/* Theme Toggle */}

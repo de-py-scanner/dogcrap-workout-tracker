@@ -1,190 +1,386 @@
 /**
- * Cloud sync layer for the Dog Crap Workout Tracker.
+ * Per-User Google Drive Cloud Sync for Dog Crap Workout Tracker
  *
- * Design: localStorage stays the synchronous source of truth for the UI
- * (all reads in storage.js are unchanged). This module mirrors every write
- * to a Supabase table so both training partners see the same data across
- * devices. Writes that happen offline are kept in a queue (also in
- * localStorage) and pushed the next time the app is online.
- *
- * Supabase table (see SETUP.md):
- *   workouts(id uuid pk, user_id text, date text, data jsonb, updated_at timestamptz)
- * The full workout object lives in the `data` column, so schema changes in
- * the app never require a database migration.
+ * Each athlete profile (e.g., chris, denis, dana) configures their own
+ * Google Apps Script Web App URL. Push & Pull strictly filter by `userId`
+ * so each athlete only syncs their own workouts to their own Google Drive.
  */
-import { supabase, isCloudEnabled } from './supabaseClient';
 
-// Must match STORAGE_KEY in storage.js. Defined here too so this module has
-// no import from storage.js (avoids a circular dependency).
-const STORAGE_KEY = 'dogcrap_workout_data';
-const QUEUE_KEY = 'dogcrap_sync_queue';
+import { loadData, saveData, getCurrentUser, setCurrentUser, getUsers } from './storage';
+import {
+  getCustomExercises,
+  saveCustomExercises,
+  getExerciseOverrides,
+  saveExerciseOverrides,
+  syncWorkoutExercisesToRegistry
+} from './exerciseRegistry';
+import { getCustomTemplates } from './workoutTemplates';
 
-const readCache = () => {
+const SYNC_CONFIG_KEY = 'dogcrap_per_user_sync_config';
+
+const DEFAULT_USER_SYNC_CONFIG = {
+  enabled: false,
+  autoSyncOnFinish: true,
+  gdriveWebhookUrl: '',
+  lastSyncedAt: null,
+  lastSyncStatus: null
+};
+
+const readAllConfigs = () => {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || null;
+    const raw = localStorage.getItem(SYNC_CONFIG_KEY);
+    if (!raw) return { userConfigs: {} };
+    const parsed = JSON.parse(raw);
+    return { userConfigs: parsed?.userConfigs || {} };
   } catch {
-    return null;
+    return { userConfigs: {} };
   }
 };
 
-const writeCache = (data) => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-};
-
-const readQueue = () => {
-  try {
-    return JSON.parse(localStorage.getItem(QUEUE_KEY)) || [];
-  } catch {
-    return [];
-  }
-};
-
-const writeQueue = (queue) => {
-  localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
-};
-
-export const getPendingCount = () => readQueue().length;
-
-/**
- * Queue operations:
- *   { type: 'upsert', workout }  – create/update one workout
- *   { type: 'delete', id }       – delete one workout
- *   { type: 'replaceAll' }       – cloud state becomes current local state
- *                                  (used by seed, backup import, CSV import)
- */
-const enqueue = (op) => {
-  if (!isCloudEnabled()) return;
-
-  let queue = readQueue();
-
-  if (op.type === 'replaceAll') {
-    // Everything queued before is superseded by a full replace
-    queue = [{ type: 'replaceAll' }];
-  } else if (op.type === 'upsert') {
-    // Only the latest state of a workout matters
-    queue = queue.filter(
-      (q) => !(q.type === 'upsert' && q.workout.id === op.workout.id)
-    );
-    queue.push(op);
-  } else if (op.type === 'delete') {
-    queue = queue.filter(
-      (q) => !(q.type === 'upsert' && q.workout.id === op.id)
-    );
-    queue.push(op);
-  }
-
-  writeQueue(queue);
-  scheduleFlush();
-};
-
-export const enqueueUpsert = (workout) => enqueue({ type: 'upsert', workout });
-export const enqueueDelete = (id) => enqueue({ type: 'delete', id });
-export const enqueueReplaceAll = () => enqueue({ type: 'replaceAll' });
-
-const toRow = (workout) => ({
-  id: workout.id,
-  user_id: workout.user_id,
-  date: workout.date || null,
-  data: workout,
-  updated_at: new Date().toISOString()
-});
-
-let flushTimer = null;
-let flushing = false;
-
-// Push queued writes shortly after they happen, without blocking the UI
-const scheduleFlush = () => {
-  if (flushTimer) clearTimeout(flushTimer);
-  flushTimer = setTimeout(() => {
-    flushTimer = null;
-    flushQueue().catch((error) => {
-      console.warn('Cloud sync: flush failed, will retry later.', error.message);
-    });
-  }, 300);
+const writeAllConfigs = (store) => {
+  localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(store));
 };
 
 /**
- * Push all pending operations to Supabase, in order. On the first failure
- * the remaining operations (including the failed one) stay in the queue.
+ * Load Google Drive sync configuration for a specific athlete
  */
-export const flushQueue = async () => {
-  if (!isCloudEnabled() || flushing) return { pushed: 0 };
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return { pushed: 0, offline: true };
-  }
-
-  flushing = true;
-  let pushed = 0;
-  try {
-    // Re-read the queue on every iteration: while an op is awaited, new ops
-    // may be enqueued (or the queue collapsed to a single replaceAll).
-    for (;;) {
-      const queue = readQueue();
-      if (queue.length === 0) break;
-      const op = queue[0];
-
-      if (op.type === 'upsert') {
-        const { error } = await supabase.from('workouts').upsert(toRow(op.workout));
-        if (error) throw error;
-      } else if (op.type === 'delete') {
-        const { error } = await supabase.from('workouts').delete().eq('id', op.id);
-        if (error) throw error;
-      } else if (op.type === 'replaceAll') {
-        const workouts = readCache()?.workouts || [];
-        const del = await supabase.from('workouts').delete().not('id', 'is', null);
-        if (del.error) throw del.error;
-        if (workouts.length > 0) {
-          const { error } = await supabase.from('workouts').upsert(workouts.map(toRow));
-          if (error) throw error;
-        }
-      }
-
-      // Remove the processed op only if it is still at the front; if an
-      // enqueue collapsed the queue meanwhile, leave the new queue as is.
-      const fresh = readQueue();
-      if (fresh.length > 0 && JSON.stringify(fresh[0]) === JSON.stringify(op)) {
-        writeQueue(fresh.slice(1));
-      }
-      pushed++;
-    }
-    return { pushed };
-  } finally {
-    flushing = false;
-  }
-};
-
-/**
- * Full sync: push pending local writes first, then pull the cloud state
- * into the local cache. The cloud is the source of truth — a stale local
- * cache never gets uploaded on its own (that would resurrect deliberately
- * deleted data). To seed the cloud from local data, use the Settings
- * import features, which enqueue an explicit replaceAll.
- *
- * Returns { enabled, pulled } and throws on network/API errors.
- */
-export const syncFromCloud = async () => {
-  if (!isCloudEnabled()) return { enabled: false };
-
-  await flushQueue();
-
-  const { data: rows, error } = await supabase
-    .from('workouts')
-    .select('data')
-    .order('updated_at', { ascending: true });
-  if (error) throw error;
-
-  const cache = readCache();
-
-  const merged = cache || {
-    users: {
-      chris: { id: 'chris', name: 'Chris' },
-      denis: { id: 'denis', name: 'Denis' }
-    },
-    workouts: [],
-    currentUser: 'chris'
+export const loadUserSyncConfig = (userId) => {
+  const targetUser = userId || getCurrentUser();
+  const store = readAllConfigs();
+  const userCfg = store.userConfigs[targetUser] || {};
+  return {
+    ...DEFAULT_USER_SYNC_CONFIG,
+    ...userCfg,
+    gdriveWebhookUrl: (userCfg.gdriveWebhookUrl || '').trim()
   };
-  merged.workouts = rows.map((r) => r.data);
-  writeCache(merged);
-
-  return { enabled: true, pulled: rows.length };
 };
+
+/**
+ * Save Google Drive sync configuration for a specific athlete
+ */
+export const saveUserSyncConfig = (userId, partialConfig) => {
+  const targetUser = userId || getCurrentUser();
+  const store = readAllConfigs();
+  const current = loadUserSyncConfig(targetUser);
+  const updated = {
+    ...current,
+    ...partialConfig
+  };
+  if (typeof updated.gdriveWebhookUrl === 'string') {
+    updated.gdriveWebhookUrl = updated.gdriveWebhookUrl.trim();
+  }
+  store.userConfigs[targetUser] = updated;
+  writeAllConfigs(store);
+  return updated;
+};
+
+/**
+ * Check whether Google Drive sync is configured and enabled for a specific athlete
+ */
+export const isUserCloudEnabled = (userId) => {
+  const cfg = loadUserSyncConfig(userId);
+  return Boolean(cfg.enabled && cfg.gdriveWebhookUrl);
+};
+
+/**
+ * Check URL parameters (?user=<id>&gdrive=<url>) to configure per-user sync on mobile in 1 tap
+ */
+export const initSyncFromUrlParams = () => {
+  try {
+    if (typeof window === 'undefined' || !window.location?.search) return null;
+    const params = new URLSearchParams(window.location.search);
+    const gdriveUrl = params.get('gdrive');
+    if (gdriveUrl && gdriveUrl.startsWith('https://script.google.com/')) {
+      const targetUser = (params.get('user') || getCurrentUser()).trim().toLowerCase();
+      if (params.get('user')) {
+        setCurrentUser(targetUser);
+      }
+      const updated = saveUserSyncConfig(targetUser, {
+        enabled: true,
+        autoSyncOnFinish: true,
+        gdriveWebhookUrl: gdriveUrl.trim()
+      });
+      const cleanUrl = window.location.origin + window.location.pathname;
+      window.history?.replaceState({}, document.title, cleanUrl);
+      return { userId: targetUser, config: updated };
+    }
+  } catch {
+    // Ignore URL parsing errors
+  }
+  return null;
+};
+
+/**
+ * Build a shareable Magic Sync URL for a specific athlete's smartphone
+ */
+export const buildMagicSyncUrl = (userId) => {
+  const targetUser = userId || getCurrentUser();
+  const config = loadUserSyncConfig(targetUser);
+  if (!config.gdriveWebhookUrl) return '';
+  const baseUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : '';
+  return `${baseUrl}?user=${encodeURIComponent(targetUser)}&gdrive=${encodeURIComponent(config.gdriveWebhookUrl)}`;
+};
+
+/**
+ * Build the JSON payload for a specific athlete (strictly filtered to `userId`)
+ */
+export const buildSyncPayload = (userId) => {
+  const targetUser = userId || getCurrentUser();
+  const data = loadData();
+  const allUsers = getUsers();
+  const userWorkouts = (data.workouts || []).filter((w) => w.user_id === targetUser);
+
+  return {
+    version: '1.3.0',
+    userId: targetUser,
+    syncedAt: new Date().toISOString(),
+    data: {
+      users: {
+        [targetUser]: allUsers[targetUser] || { id: targetUser, name: targetUser }
+      },
+      workouts: userWorkouts
+    },
+    customExercises: getCustomExercises(),
+    exerciseOverrides: getExerciseOverrides(),
+    customTemplates: getCustomTemplates()
+  };
+};
+
+const pickNewerWorkout = (localW, remoteW) => {
+  const localTs = Date.parse(localW.updated_at || localW.created_at || 0) || 0;
+  const remoteTs = Date.parse(remoteW.updated_at || remoteW.created_at || 0) || 0;
+  if (remoteTs !== localTs) {
+    return remoteTs > localTs ? remoteW : localW;
+  }
+  const localSets = (localW.exercises || []).reduce((sum, ex) => sum + (ex.sets?.length || 0), 0);
+  const remoteSets = (remoteW.exercises || []).reduce((sum, ex) => sum + (ex.sets?.length || 0), 0);
+  return remoteSets >= localSets ? remoteW : localW;
+};
+
+/**
+ * Merge a remote payload strictly for `userId` without modifying other athletes' local workouts
+ */
+export const mergeRemotePayload = (remotePayload, userId) => {
+  const targetUser = userId || getCurrentUser();
+  if (!remotePayload || typeof remotePayload !== 'object') {
+    return { mergedCount: 0, totalUserWorkouts: 0 };
+  }
+
+  const localData = loadData();
+  const otherUsersWorkouts = (localData.workouts || []).filter((w) => w.user_id !== targetUser);
+  const localUserWorkouts = (localData.workouts || []).filter((w) => w.user_id === targetUser);
+
+  const remoteWorkoutsRaw = Array.isArray(remotePayload.data?.workouts)
+    ? remotePayload.data.workouts
+    : [];
+
+  // Only accept workouts belonging to targetUser (or legacy workouts without user_id)
+  const remoteUserWorkouts = remoteWorkoutsRaw
+    .filter((w) => !w.user_id || w.user_id === targetUser)
+    .map((w) => ({ ...w, user_id: targetUser }));
+
+  const workoutMap = new Map();
+  localUserWorkouts.forEach((w) => {
+    if (w?.id) workoutMap.set(w.id, w);
+  });
+
+  let mergedCount = 0;
+  remoteUserWorkouts.forEach((rw) => {
+    if (!rw?.id) return;
+    const existing = workoutMap.get(rw.id);
+    if (!existing) {
+      workoutMap.set(rw.id, rw);
+      mergedCount++;
+    } else {
+      const winner = pickNewerWorkout(existing, rw);
+      if (winner === rw) {
+        workoutMap.set(rw.id, rw);
+      }
+    }
+  });
+
+  const mergedUserWorkouts = Array.from(workoutMap.values());
+  localData.workouts = [...otherUsersWorkouts, ...mergedUserWorkouts];
+  saveData(localData);
+
+  // Merge custom exercises & overrides
+  if (Array.isArray(remotePayload.customExercises) && remotePayload.customExercises.length > 0) {
+    const localCustom = getCustomExercises();
+    const keySet = new Set(
+      localCustom.map((e) => `${e.muscle_group}|${(e.exercise_name || '').toLowerCase()}`)
+    );
+    const combined = [...localCustom];
+    remotePayload.customExercises.forEach((re) => {
+      const k = `${re.muscle_group}|${(re.exercise_name || '').toLowerCase()}`;
+      if (!keySet.has(k) && re.muscle_group && re.exercise_name) {
+        keySet.add(k);
+        combined.push(re);
+      }
+    });
+    saveCustomExercises(combined);
+  }
+
+  if (remotePayload.exerciseOverrides && typeof remotePayload.exerciseOverrides === 'object') {
+    const localOverrides = getExerciseOverrides();
+    const mergedOverrides = { ...localOverrides };
+    Object.entries(remotePayload.exerciseOverrides).forEach(([key, remoteOv]) => {
+      const localOv = localOverrides[key];
+      const localTs = Date.parse(localOv?.updatedAt || 0) || 0;
+      const remoteTs = Date.parse(remoteOv?.updatedAt || 0) || 0;
+      if (!localOv || remoteTs >= localTs) {
+        mergedOverrides[key] = remoteOv;
+      }
+    });
+    saveExerciseOverrides(mergedOverrides);
+  }
+
+  syncWorkoutExercisesToRegistry(mergedUserWorkouts);
+
+  return {
+    mergedCount,
+    totalUserWorkouts: mergedUserWorkouts.length
+  };
+};
+
+/**
+ * Perform 2-Way Google Drive Sync (Pull -> Merge -> Push) strictly for `userId`
+ */
+export const performCloudSync = async (userId) => {
+  const targetUser = userId || getCurrentUser();
+  const config = loadUserSyncConfig(targetUser);
+
+  if (!config.enabled || !config.gdriveWebhookUrl) {
+    return {
+      success: false,
+      error: `Google Drive Sync is not configured for "${targetUser}".`
+    };
+  }
+
+  const webhookUrl = config.gdriveWebhookUrl;
+
+  try {
+    // 1. PULL from athlete's Google Drive Web App
+    const getRes = await fetch(webhookUrl, { method: 'GET', redirect: 'follow' });
+    if (!getRes.ok) {
+      throw new Error(`HTTP ${getRes.status} while reading from Google Drive`);
+    }
+    const rawText = await getRes.text();
+    let remotePayload = null;
+    try {
+      remotePayload = JSON.parse(rawText);
+    } catch {
+      throw new Error(
+        'Google Drive returned HTML instead of JSON. Please check that your Apps Script Web App is deployed with "Who has access: Anyone".'
+      );
+    }
+
+    const mergeResult = mergeRemotePayload(remotePayload, targetUser);
+
+    // 2. PUSH merged athlete-only payload back to Google Drive
+    const payload = buildSyncPayload(targetUser);
+    const postRes = await fetch(webhookUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!postRes.ok) {
+      throw new Error(`HTTP ${postRes.status} while saving to Google Drive`);
+    }
+
+    const now = new Date().toISOString();
+    saveUserSyncConfig(targetUser, {
+      lastSyncedAt: now,
+      lastSyncStatus: 'synced'
+    });
+
+    return {
+      success: true,
+      userId: targetUser,
+      mergedCount: mergeResult.mergedCount,
+      totalWorkouts: payload.data.workouts.length,
+      syncedAt: now
+    };
+  } catch (error) {
+    saveUserSyncConfig(targetUser, {
+      lastSyncStatus: 'error'
+    });
+    return {
+      success: false,
+      error: error.message || 'Cloud sync failed'
+    };
+  }
+};
+
+export const GOOGLE_APPS_SCRIPT_TEMPLATE = `const FILE_NAME = 'dogcrap_cloud_sync.json';
+
+function doGet() {
+  const files = DriveApp.getFilesByName(FILE_NAME);
+  if (!files.hasNext()) {
+    return ContentService.createTextOutput(JSON.stringify({ data: { workouts: [] } }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  const content = files.next().getBlob().getDataAsString();
+  return ContentService.createTextOutput(content)
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const content = e.postData.contents;
+  const files = DriveApp.getFilesByName(FILE_NAME);
+  if (files.hasNext()) {
+    files.next().setContent(content);
+  } else {
+    DriveApp.createFile(FILE_NAME, content, MimeType.PLAIN_TEXT);
+  }
+
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (ss) {
+      const payload = JSON.parse(content);
+      const workouts = (payload.data && payload.data.workouts) || [];
+      const sheet = ss.getSheets()[0];
+      sheet.clearContents();
+
+      const rows = [
+        ['Date', 'User', 'Plan', 'Muscle Group', 'Exercise', 'Set #', 'Weight (kg)', 'Reps', 'Volume (kg)', 'Notes']
+      ];
+
+      workouts.forEach(function (w) {
+        const exercises = w.exercises || [];
+        if (exercises.length === 0) {
+          rows.push([w.date, w.user_id, w.plan, '', '', '', '', '', '', w.notes || '']);
+        } else {
+          exercises.forEach(function (ex) {
+            (ex.sets || []).forEach(function (s, idx) {
+              const weight = Number(s.weight_kg) || 0;
+              const reps = Number(s.reps) || 0;
+              rows.push([
+                w.date,
+                w.user_id,
+                w.plan,
+                ex.muscle_group,
+                ex.exercise_name,
+                s.set_number || idx + 1,
+                weight,
+                reps,
+                weight * reps,
+                w.notes || ''
+              ]);
+            });
+          });
+        }
+      });
+
+      sheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+    }
+  } catch (err) {}
+
+  return ContentService.createTextOutput(
+    JSON.stringify({ status: 'ok', updatedAt: new Date().toISOString() })
+  ).setMimeType(ContentService.MimeType.JSON);
+}`;

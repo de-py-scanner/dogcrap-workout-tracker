@@ -45,6 +45,14 @@ import {
   parseCSV,
   importFromCSV
 } from './storage';
+import {
+  loadUserSyncConfig,
+  saveUserSyncConfig,
+  isUserCloudEnabled,
+  buildSyncPayload,
+  mergeRemotePayload,
+  buildMagicSyncUrl
+} from './cloudSync';
 
 describe('Unified Exercise Registry & Legacy Compatibility', () => {
   beforeEach(() => {
@@ -359,5 +367,58 @@ describe('Storage & CSV Import Utility', () => {
 
     expect(resetBuiltInExerciseOverride('Triceps', 'Cable Pushdowns')).toBe(true);
     expect(exerciseExists('Cable Pushdowns', 'Triceps')).toBe(true);
+  });
+
+  it('isolates Google Drive sync configs and payloads strictly per athlete', () => {
+    saveUserSyncConfig('denis', {
+      enabled: true,
+      gdriveWebhookUrl: 'https://script.google.com/macros/s/denis-script/exec'
+    });
+
+    expect(isUserCloudEnabled('denis')).toBe(true);
+    expect(isUserCloudEnabled('chris')).toBe(false);
+    expect(loadUserSyncConfig('chris').gdriveWebhookUrl).toBe('');
+    expect(buildMagicSyncUrl('denis')).toContain('user=denis');
+
+    addWorkout({
+      id: 'chris-w1',
+      user_id: 'chris',
+      date: '2026-12-20',
+      plan: 'A',
+      exercises: []
+    });
+    addWorkout({
+      id: 'denis-w1',
+      user_id: 'denis',
+      date: '2026-12-20',
+      plan: 'B',
+      exercises: []
+    });
+
+    // Payload for Denis must exclude Chris's workouts
+    const denisPayload = buildSyncPayload('denis');
+    expect(denisPayload.userId).toBe('denis');
+    expect(denisPayload.data.workouts).toHaveLength(1);
+    expect(denisPayload.data.workouts[0].id).toBe('denis-w1');
+
+    // Remote payload containing both Denis and foreign Chris workout:
+    // merging for Denis must only import Denis's workout and keep local Chris untouched
+    const mergeRes = mergeRemotePayload(
+      {
+        version: '1.3.0',
+        data: {
+          workouts: [
+            { id: 'denis-w2', user_id: 'denis', date: '2026-12-21', plan: 'A', exercises: [] },
+            { id: 'chris-foreign', user_id: 'chris', date: '2026-12-21', plan: 'A', exercises: [] }
+          ]
+        }
+      },
+      'denis'
+    );
+
+    expect(mergeRes.mergedCount).toBe(1);
+    expect(mergeRes.totalUserWorkouts).toBe(2);
+    expect(getUserWorkouts('denis').map((w) => w.id).sort()).toEqual(['denis-w1', 'denis-w2']);
+    expect(getUserWorkouts('chris').map((w) => w.id)).toEqual(['chris-w1']);
   });
 });

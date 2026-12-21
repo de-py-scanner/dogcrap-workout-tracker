@@ -6,7 +6,6 @@
 
 import { EXERCISE_DATABASE, PLAN_A_MUSCLES, PLAN_B_MUSCLES } from './exercises';
 import { saveData } from './storage';
-import { enqueueReplaceAll } from './cloudSync';
 
 /**
  * Generate a random number between min and max
@@ -264,7 +263,6 @@ export const generateSeedData = () => {
 export const seedDatabase = () => {
   const data = generateSeedData();
   saveData(data);
-  enqueueReplaceAll();
   return data;
 };
 

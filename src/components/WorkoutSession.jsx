@@ -3,12 +3,13 @@ import { useApp } from '../context/AppContext';
 import { getMusclesForPlan, getExercisesForMuscleWithCustom, addCustomExercise } from '../utils/exercises';
 import { calculateTotalReps, getWorkoutStats, getExerciseEstimated1RM } from '../utils/calculations';
 import { getTemplate } from '../utils/workoutTemplates';
-import { isCloudEnabled } from '../utils/supabaseClient';
+import { isUserCloudEnabled, loadUserSyncConfig } from '../utils/cloudSync';
 import RestPauseTimer from './RestPauseTimer';
 
 const WorkoutSession = () => {
   const {
     users,
+    currentUser,
     activeWorkout,
     setActiveWorkout,
     setView,
@@ -45,7 +46,9 @@ const WorkoutSession = () => {
   // Rest-Pause timer trigger counter
   const [timerTrigger, setTimerTrigger] = useState(0);
   const [isSyncing, setIsSyncing] = useState(false);
-  const cloudEnabled = isCloudEnabled();
+  const targetUserId = activeWorkout?.user_id || currentUser;
+  const cloudEnabled = isUserCloudEnabled(targetUserId);
+  const userSyncConfig = loadUserSyncConfig(targetUserId);
 
   const [showAddExerciseModal, setShowAddExerciseModal] = useState(false);
   const [newExerciseName, setNewExerciseName] = useState('');
@@ -223,12 +226,12 @@ const WorkoutSession = () => {
       if (!confirm) return;
     }
 
-    if (cloudEnabled) {
+    if (cloudEnabled && userSyncConfig.autoSyncOnFinish) {
       setIsSyncing(true);
-      try {
-        await runSync();
-      } finally {
-        setIsSyncing(false);
+      const res = await runSync(targetUserId);
+      setIsSyncing(false);
+      if (res && !res.success && !res.localOnly) {
+        alert(`Workout saved locally, but Google Drive Sync reported:\n${res.error}`);
       }
     }
 

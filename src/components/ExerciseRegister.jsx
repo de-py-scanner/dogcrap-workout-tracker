@@ -9,10 +9,10 @@ import {
   resetBuiltInExerciseOverride
 } from '../utils/exerciseRegistry';
 import { updateExerciseInWorkouts } from '../utils/storage';
-import { isCloudEnabled } from '../utils/supabaseClient';
+import { isUserCloudEnabled } from '../utils/cloudSync';
 
 const ExerciseRegister = () => {
-  const { refreshWorkouts, runSync } = useApp();
+  const { currentUser, refreshWorkouts, runSync } = useApp();
 
   const [revision, setRevision] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
@@ -76,46 +76,48 @@ const ExerciseRegister = () => {
   const modifiedCount = allExercises.filter((ex) => ex.isModified).length;
 
   const triggerAutoSync = async (feedbackPrefix) => {
-    if (!isCloudEnabled()) {
+    if (!isUserCloudEnabled(currentUser)) {
       setStatusMessage({ type: 'success', text: feedbackPrefix });
       return;
     }
 
     setIsSyncing(true);
-    setStatusMessage({ type: 'info', text: `${feedbackPrefix} — Syncing to Cloud...` });
-    try {
-      await runSync();
+    setStatusMessage({ type: 'info', text: `${feedbackPrefix} — Syncing to Google Drive...` });
+    const res = await runSync(currentUser);
+    setIsSyncing(false);
+
+    if (res?.success) {
       setRevision((r) => r + 1);
-      setStatusMessage({ type: 'success', text: `${feedbackPrefix} & synced to Cloud!` });
-    } catch (error) {
+      setStatusMessage({ type: 'success', text: `${feedbackPrefix} & synced to Google Drive!` });
+    } else {
       setStatusMessage({
         type: 'warning',
-        text: `${feedbackPrefix} locally (Cloud Sync: ${error.message})`
+        text: `${feedbackPrefix} locally (Cloud Sync: ${res?.error || 'failed'})`
       });
-    } finally {
-      setIsSyncing(false);
     }
   };
 
   const handleManualSync = async () => {
-    if (!isCloudEnabled()) {
+    if (!isUserCloudEnabled(currentUser)) {
       refreshWorkouts();
       setRevision((r) => r + 1);
-      setStatusMessage({ type: 'info', text: 'Local mode active (no cloud sync configured).' });
+      setStatusMessage({
+        type: 'info',
+        text: 'Local mode active (configure Google Drive Sync for this athlete in Settings).'
+      });
       return;
     }
     setIsSyncing(true);
-    try {
-      await runSync();
+    const res = await runSync(currentUser);
+    setIsSyncing(false);
+    if (res?.success) {
       setRevision((r) => r + 1);
       setStatusMessage({
         type: 'success',
-        text: 'Synced workouts & exercise register with Cloud!'
+        text: `Synced (${res.totalWorkouts} workouts & exercise register updated)!`
       });
-    } catch (error) {
-      setStatusMessage({ type: 'error', text: `Sync error: ${error.message}` });
-    } finally {
-      setIsSyncing(false);
+    } else {
+      setStatusMessage({ type: 'error', text: `Sync error: ${res?.error || 'failed'}` });
     }
   };
 

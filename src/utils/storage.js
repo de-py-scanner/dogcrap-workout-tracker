@@ -3,8 +3,6 @@
  * Handles all data persistence with auto-save and data validation
  */
 
-import { enqueueUpsert, enqueueDelete, enqueueReplaceAll } from './cloudSync';
-
 const STORAGE_KEY = 'dogcrap_workout_data';
 
 // Initial data structure
@@ -127,7 +125,6 @@ export const deleteUserProfile = (userId, deleteWorkoutsToo = false) => {
   }
 
   saveData(data);
-  removedIds.forEach((id) => enqueueDelete(id));
   return true;
 };
 
@@ -168,7 +165,6 @@ export const addWorkout = (workout) => {
   };
   data.workouts.push(newWorkout);
   saveData(data);
-  enqueueUpsert(newWorkout);
   return newWorkout;
 };
 
@@ -179,9 +175,12 @@ export const updateWorkout = (workoutId, updates) => {
   const data = loadData();
   const index = data.workouts.findIndex(w => w.id === workoutId);
   if (index !== -1) {
-    data.workouts[index] = { ...data.workouts[index], ...updates };
+    data.workouts[index] = {
+      ...data.workouts[index],
+      ...updates,
+      updated_at: new Date().toISOString()
+    };
     saveData(data);
-    enqueueUpsert(data.workouts[index]);
     return data.workouts[index];
   }
   return null;
@@ -194,7 +193,6 @@ export const deleteWorkout = (workoutId) => {
   const data = loadData();
   data.workouts = data.workouts.filter(w => w.id !== workoutId);
   saveData(data);
-  enqueueDelete(workoutId);
 };
 
 /**
@@ -233,7 +231,6 @@ export const updateExerciseInWorkouts = (oldMuscleGroup, oldExerciseName, newMus
 
   if (updatedExercisesCount > 0) {
     saveData(data);
-    modifiedWorkouts.forEach((w) => enqueueUpsert(w));
   }
 
   return updatedExercisesCount;
@@ -333,7 +330,6 @@ export const importBackup = (jsonString) => {
       throw new Error('Invalid backup file structure');
     }
     saveData(data);
-    enqueueReplaceAll();
     return true;
   } catch (error) {
     console.error('Error importing backup:', error);
@@ -546,7 +542,6 @@ export const importFromCSV = (csvString, strategy = 'merge') => {
     }
 
     saveData(data);
-    enqueueReplaceAll();
 
     return {
       success: true,
